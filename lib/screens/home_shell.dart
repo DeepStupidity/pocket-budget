@@ -543,71 +543,75 @@ class _HomeShellState extends State<HomeShell> {
                         decoration: BoxDecoration(
                           gradient: tokens.cardGradient,
                         ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: isWideTablet ? 280 : 80,
-                          ),
-                          child: NavigationRail(
-                            key: const Key('adaptive_navigation_rail'),
-                            scrollable: true,
-                            extended: isWideTablet,
-                            labelType: isWideTablet
-                                ? NavigationRailLabelType.none
-                                : NavigationRailLabelType.all,
-                            minWidth: isWideTablet ? 80 : 72,
-                            minExtendedWidth: 208,
-                            backgroundColor: Colors.transparent,
-                            indicatorColor: colors.primaryContainer,
-                            selectedIconTheme: IconThemeData(
-                              color: colors.onPrimaryContainer,
+                        child: SafeArea(
+                          right: false,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: isWideTablet ? 280 : 80,
                             ),
-                            unselectedIconTheme: IconThemeData(
-                              color: colors.onSurfaceVariant,
-                            ),
-                            selectedLabelTextStyle:
-                                theme.textTheme.labelLarge?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            unselectedLabelTextStyle:
-                                theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            selectedIndex: _currentIndex,
-                            onDestinationSelected: _selectTab,
-                            leading: _buildRailLeading(
-                              context,
-                              isWideTablet: isWideTablet,
-                              tokens: tokens,
-                              colors: colors,
-                              isDark: isDark,
-                            ),
-                            destinations: [
-                              for (var i = 0; i < _navItems.length; i++)
-                                NavigationRailDestination(
-                                  icon: Icon(_navItems[i].icon),
-                                  selectedIcon: Icon(_navItems[i].selectedIcon),
-                                  label: isWideTablet
-                                      ? Text(
-                                          _navItems[i].label,
-                                          key: Key('rail_destination_$i'),
-                                        )
-                                      : ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            maxWidth: 68,
-                                          ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              _navItems[i].label,
-                                              key: Key('rail_destination_$i'),
-                                              maxLines: 1,
+                            child: NavigationRail(
+                              key: const Key('adaptive_navigation_rail'),
+                              scrollable: true,
+                              extended: isWideTablet,
+                              labelType: isWideTablet
+                                  ? NavigationRailLabelType.none
+                                  : NavigationRailLabelType.all,
+                              minWidth: isWideTablet ? 80 : 72,
+                              minExtendedWidth: 208,
+                              backgroundColor: Colors.transparent,
+                              indicatorColor: colors.primaryContainer,
+                              selectedIconTheme: IconThemeData(
+                                color: colors.onPrimaryContainer,
+                              ),
+                              unselectedIconTheme: IconThemeData(
+                                color: colors.onSurfaceVariant,
+                              ),
+                              selectedLabelTextStyle:
+                                  theme.textTheme.labelMedium?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              unselectedLabelTextStyle:
+                                  theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              selectedIndex: _currentIndex,
+                              onDestinationSelected: _selectTab,
+                              leading: _buildRailLeading(
+                                context,
+                                isWideTablet: isWideTablet,
+                                tokens: tokens,
+                                colors: colors,
+                                isDark: isDark,
+                              ),
+                              destinations: [
+                                for (var i = 0; i < _navItems.length; i++)
+                                  NavigationRailDestination(
+                                    icon: Icon(_navItems[i].icon),
+                                    selectedIcon:
+                                        Icon(_navItems[i].selectedIcon),
+                                    label: isWideTablet
+                                        ? Text(
+                                            _navItems[i].label,
+                                            key: Key('rail_destination_$i'),
+                                          )
+                                        : ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 72,
+                                            ),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                _navItems[i].label,
+                                                key: Key('rail_destination_$i'),
+                                                maxLines: 1,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                ),
-                            ],
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

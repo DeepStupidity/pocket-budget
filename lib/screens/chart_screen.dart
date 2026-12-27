@@ -901,11 +901,11 @@ class _EmptyChartCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 500;
+          final artwork = ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: isWide ? 210 : 240),
             child: AspectRatio(
               aspectRatio: 4 / 3,
               child: Container(
@@ -925,37 +925,64 @@ class _EmptyChartCard extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No spending in ${DateFormatter.monthYear(selectedMonth)}',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Log an expense to see your category spending breakdown.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            key: const Key('chart_empty_add_expense_button'),
-            onPressed: onAddExpense,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text(
-              'Add expense',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
+          );
+
+          final copyAndAction = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment:
+                isWide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            children: [
+              Text(
+                'No spending in ${DateFormatter.monthYear(selectedMonth)}',
+                textAlign: isWide ? TextAlign.start : TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Log an expense to see your category spending breakdown.',
+                textAlign: isWide ? TextAlign.start : TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                key: const Key('chart_empty_add_expense_button'),
+                onPressed: onAddExpense,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text(
+                  'Add expense',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          );
+
+          if (isWide) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                artwork,
+                const SizedBox(width: 24),
+                Expanded(child: copyAndAction),
+              ],
+            );
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              artwork,
+              const SizedBox(height: 16),
+              copyAndAction,
+            ],
+          );
+        },
       ),
     );
   }

@@ -897,5 +897,50 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'NavigationRail keeps square 48x48 Add button even with left display cutout safe-area inset',
+      (tester) async {
+        const size = Size(860, 420);
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final ctrls = await _createControllers(
+          currency: AppCurrency.iqd,
+          themeMode: ThemeMode.dark,
+          fixedNow: fixedNow,
+        );
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: size,
+              padding: EdgeInsets.only(left: 44, top: 24, bottom: 16),
+            ),
+            child: MaterialApp(
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: ThemeMode.dark,
+              home: HomeShell(
+                settingsController: ctrls.settingsController,
+                expenseController: ctrls.expenseController,
+                clock: () => fixedNow,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('adaptive_navigation_rail')), findsOneWidget);
+        final addSize = tester.getSize(
+          find.byKey(const Key('rail_add_expense_button')),
+        );
+        expect(addSize.width, closeTo(48.0, 1.0));
+        expect(addSize.height, closeTo(48.0, 1.0));
+      },
+    );
   });
 }
