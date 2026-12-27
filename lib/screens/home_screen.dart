@@ -8,6 +8,7 @@ import '../state/expense_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/animated_money_text.dart';
+import '../widgets/budget_banner.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/glow_card.dart';
 import '../widgets/month_switcher.dart';
@@ -23,6 +24,8 @@ class HomeScreen extends StatefulWidget {
     required this.onAddExpense,
     required this.onEditExpense,
     required this.onDismissExpense,
+    this.monthlyBudgetMinor,
+    this.onEditBudget,
   });
 
   final AppCurrency currency;
@@ -31,6 +34,8 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onAddExpense;
   final ValueChanged<Expense> onEditExpense;
   final ValueChanged<Expense> onDismissExpense;
+  final int? monthlyBudgetMinor;
+  final VoidCallback? onEditBudget;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -41,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen>
   late final AnimationController _listFadeController;
   late final Animation<double> _listFadeAnimation;
   late DateTime _lastSelectedMonth;
+  DateTime? _selectedCalendarDate;
 
   @override
   void initState() {
@@ -75,19 +81,42 @@ class _HomeScreenState extends State<HomeScreen>
         nextMonth.month != _lastSelectedMonth.month;
     _lastSelectedMonth = nextMonth;
 
-    if (monthChanged && mounted) {
-      final disableAnimations =
-          MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-      if (disableAnimations) {
-        _listFadeController.value = 1.0;
-      } else {
-        _listFadeController.forward(from: 0.0);
+    if (monthChanged) {
+      if (_selectedCalendarDate != null &&
+          (_selectedCalendarDate!.year != nextMonth.year ||
+              _selectedCalendarDate!.month != nextMonth.month)) {
+        _selectedCalendarDate = null;
+      }
+      if (mounted) {
+        final disableAnimations =
+            MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+        if (disableAnimations) {
+          _listFadeController.value = 1.0;
+        } else {
+          _listFadeController.forward(from: 0.0);
+        }
       }
     }
 
     if (mounted) {
       setState(() {});
     }
+  }
+
+  void _handleCalendarDateSelected(DateTime pickedDate) {
+    final dateOnly = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+    );
+    final now = widget.expenseController.currentDate;
+    final currentMonth = DateTime(now.year, now.month);
+    final pickedMonth = DateTime(dateOnly.year, dateOnly.month);
+    setState(() {
+      _selectedCalendarDate =
+          pickedMonth.isAfter(currentMonth) ? null : dateOnly;
+    });
+    widget.expenseController.selectMonth(pickedDate);
   }
 
   @override
@@ -115,6 +144,9 @@ class _HomeScreenState extends State<HomeScreen>
     final expenses = widget.expenseController.selectedMonthExpenses;
     final totalMinor = widget.expenseController.selectedMonthTotalMinor;
     final count = widget.expenseController.selectedMonthCount;
+    final budgetSummary = widget.expenseController.selectedMonthBudgetSummary(
+      widget.monthlyBudgetMinor,
+    );
     final bottomClearance = math.max(
       184.0,
       MediaQuery.paddingOf(context).bottom + 102.0,
@@ -127,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen>
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
           sliver: SliverToBoxAdapter(
             child: _TabletCentered(
               child: GlowCard(
@@ -139,8 +171,8 @@ class _HomeScreenState extends State<HomeScreen>
                 glowColor: tokens.glowAccent,
                 glowOpacity: 0.24,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 18,
+                  horizontal: 20,
+                  vertical: 12,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,8 +183,11 @@ class _HomeScreenState extends State<HomeScreen>
                       onPrevious: widget.expenseController.goToPreviousMonth,
                       onNext: widget.expenseController.goToNextMonth,
                       onHero: true,
+                      currentDate: widget.expenseController.currentDate,
+                      selectedDate: _selectedCalendarDate,
+                      onMonthSelected: _handleCalendarDateSelected,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
@@ -166,31 +201,48 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
                     Container(
                       height: 1,
                       color: tokens.heroForeground.withValues(alpha: 0.12),
                     ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _HeroMetaPill(
-                          icon: Icons.payments_outlined,
-                          label:
-                              '${widget.currency.name} (${widget.currency.code})',
-                          tokens: tokens,
-                        ),
-                        _HeroMetaPill(
-                          icon: Icons.receipt_long_outlined,
-                          label: _formatExpenseCount(count),
-                          tokens: tokens,
-                        ),
-                      ],
+                    const SizedBox(height: 8),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _HeroMetaPill(
+                            icon: Icons.payments_outlined,
+                            label:
+                                '${widget.currency.name} (${widget.currency.code})',
+                            tokens: tokens,
+                          ),
+                          const SizedBox(width: 8),
+                          _HeroMetaPill(
+                            icon: Icons.receipt_long_outlined,
+                            label: _formatExpenseCount(count),
+                            tokens: tokens,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          sliver: SliverToBoxAdapter(
+            child: _TabletCentered(
+              child: BudgetBanner(
+                summary: budgetSummary,
+                currency: widget.currency,
+                hideMoney: widget.hideMoney,
+                onTap: widget.onEditBudget ?? () {},
               ),
             ),
           ),
@@ -291,7 +343,7 @@ class _EmptyMonthCard extends StatelessWidget {
         : 'No expenses in ${DateFormatter.monthYear(selectedMonth)}';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
         gradient: tokens.cardGradient,
         borderRadius: BorderRadius.circular(20),
@@ -300,8 +352,8 @@ class _EmptyMonthCard extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -311,18 +363,18 @@ class _EmptyMonthCard extends StatelessWidget {
                   tokens.subtleSurface,
                 ],
               ),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: colors.primary.withValues(alpha: 0.20),
               ),
             ),
             child: Icon(
               Icons.receipt_long_rounded,
-              size: 26,
+              size: 24,
               color: colors.primary,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             title,
             textAlign: TextAlign.center,
@@ -330,16 +382,16 @@ class _EmptyMonthCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             'Log your first expense offline. Tap any entry anytime to edit or swipe to remove.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colors.onSurfaceVariant,
-              height: 1.4,
+              height: 1.35,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           FilledButton.icon(
             key: const Key('empty_add_expense_button'),
             onPressed: onAddExpense,
@@ -383,16 +435,14 @@ class _HeroMetaPill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: tokens.glowAccent),
           const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: tokens.heroForeground.withValues(alpha: 0.9),
-                letterSpacing: 0.1,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: tokens.heroForeground.withValues(alpha: 0.9),
+              letterSpacing: 0.1,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

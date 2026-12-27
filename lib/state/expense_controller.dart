@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/expense_repository.dart';
+import '../models/budget_status.dart';
 import '../models/expense.dart';
 import '../models/expense_category.dart';
 
@@ -34,6 +35,8 @@ class ExpenseController extends ChangeNotifier {
 
   DateTime get _currentMonth => _normalizeMonth(_now());
 
+  DateTime get currentDate => _now();
+
   bool get isLoaded => _isLoaded;
 
   List<Expense> get expenses => List<Expense>.unmodifiable(_expenses);
@@ -59,6 +62,33 @@ class ExpenseController extends ChangeNotifier {
       selectedMonthExpenses.fold<int>(0, (sum, e) => sum + e.amountMinor);
 
   int get selectedMonthCount => selectedMonthExpenses.length;
+
+  int totalMinorForMonth(DateTime month) {
+    final normalized = _normalizeMonth(month);
+    return _expenses
+        .where(
+          (expense) =>
+              expense.date.year == normalized.year &&
+              expense.date.month == normalized.month,
+        )
+        .fold<int>(0, (sum, e) => sum + e.amountMinor);
+  }
+
+  BudgetSummary budgetSummaryForMonth(DateTime month, int? monthlyBudgetMinor) {
+    return BudgetSummary.evaluate(
+      spentMinor: totalMinorForMonth(month),
+      budgetMinor: monthlyBudgetMinor,
+    );
+  }
+
+  BudgetSummary selectedMonthBudgetSummary(int? monthlyBudgetMinor) =>
+      budgetSummaryForMonth(_selectedMonth, monthlyBudgetMinor);
+
+  BudgetLevel? crossedThreshold({
+    required BudgetLevel before,
+    required BudgetLevel after,
+  }) =>
+      BudgetSummary.crossedThreshold(before: before, after: after);
 
   void selectMonth(DateTime month) {
     final normalized = _normalizeMonth(month);

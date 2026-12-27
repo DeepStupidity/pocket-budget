@@ -3,16 +3,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/expense_repository.dart';
 import '../models/app_settings.dart';
+import '../models/budget_status.dart';
 import '../models/expense.dart';
 import '../state/expense_controller.dart';
 import '../state/settings_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/brand_emblem.dart';
+import '../widgets/budget_editor_sheet.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/staggered_entrance.dart';
 import 'expense_form_sheet.dart';
 import 'home_screen.dart';
+import 'settings_screen.dart';
 
 /// Main Material 3 shell with swipeable [PageView] tabs synced in real time
 /// with a floating rounded stretching-pill [FloatingNavBar].
@@ -184,6 +187,9 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _openExpenseForm({Expense? initialExpense}) async {
     final currency = widget.settingsController.currency!;
+    final beforeExpenses = List<Expense>.from(
+      _effectiveExpenseController.expenses,
+    );
     final result = await showExpenseForm(
       context,
       currency: currency,
@@ -199,22 +205,107 @@ class _HomeShellState extends State<HomeShell> {
       case ExpenseFormAction.saved:
         final selectedMonth = _effectiveExpenseController.selectedMonth;
         final saved = result.expense;
-        if (saved.date.year != selectedMonth.year ||
-            saved.date.month != selectedMonth.month) {
+        final targetMonth = DateTime(saved.date.year, saved.date.month);
+        final isCrossMonth = targetMonth.year != selectedMonth.year ||
+            targetMonth.month != selectedMonth.month;
+        final budgetMinor = widget.settingsController.monthlyBudgetMinor;
+
+        final beforeSpent = beforeExpenses
+            .where(
+              (e) =>
+                  e.date.year == targetMonth.year &&
+                  e.date.month == targetMonth.month,
+            )
+            .fold<int>(0, (sum, e) => sum + e.amountMinor);
+        final beforeLevel = BudgetSummary.evaluate(
+          spentMinor: beforeSpent,
+          budgetMinor: budgetMinor,
+        ).level;
+        final afterSummary = _effectiveExpenseController.budgetSummaryForMonth(
+          targetMonth,
+          budgetMinor,
+        );
+        final crossed = _effectiveExpenseController.crossedThreshold(
+          before: beforeLevel,
+          after: afterSummary.level,
+        );
+
+        if (crossed != null || isCrossMonth) {
+          final monthLabel = DateFormatter.monthYear(saved.date);
           _showFeedbackSnackBar(
             SnackBar(
               behavior: SnackBarBehavior.floating,
-              content: Text(
-                'Saved to ${DateFormatter.monthYear(saved.date)}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              action: SnackBarAction(
-                label: 'View',
-                onPressed: () {
-                  _effectiveExpenseController.selectMonth(saved.date);
+              content: ListenableBuilder(
+                listenable: widget.settingsController,
+                builder: (context, _) {
+                  final hideMoney = widget.settingsController.hideMoney;
+                  final String message;
+                  if (crossed == null) {
+                    message = 'Saved to $monthLabel';
+                  } else if (crossed == BudgetLevel.warning80) {
+                    final warningText =
+                        "Heads up: You've used ${afterSummary.percentUsed}% of your $monthLabel budget.";
+                    message = isCrossMonth
+                        ? 'Saved to $monthLabel • $warningText'
+                        : warningText;
+                  } else {
+                    final overMinor = afterSummary.overBudgetMinor ?? 0;
+                    final overSuffix = (!hideMoney && overMinor > 0)
+                        ? ' (${MoneyFormatter.format(overMinor, currency)} over)'
+                        : '';
+                    final limitText =
+                        "Budget limit reached: You've used ${afterSummary.percentUsed}% of your $monthLabel budget.$overSuffix";
+                    message = isCrossMonth
+                        ? 'Saved to $monthLabel • $limitText'
+                        : limitText;
+                  }
+
+                  if (crossed == null) {
+                    return Text(
+                      message,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    );
+                  }
+
+                  final isDark =
+                      Theme.of(context).brightness == Brightness.dark;
+                  final iconColor = crossed == BudgetLevel.exceeded100
+                      ? (isDark
+                          ? PocketThemeTokens.light.dangerColor
+                          : PocketThemeTokens.dark.dangerColor)
+                      : (isDark
+                          ? PocketThemeTokens.light.warningColor
+                          : PocketThemeTokens.dark.warningColor);
+                  return Row(
+                    children: [
+                      Icon(
+                        crossed == BudgetLevel.exceeded100
+                            ? Icons.error_outline_rounded
+                            : Icons.warning_amber_rounded,
+                        size: 20,
+                        color: iconColor,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          message,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  );
                 },
               ),
+              action: isCrossMonth
+                  ? SnackBarAction(
+                      label: 'View',
+                      onPressed: () {
+                        _effectiveExpenseController.selectMonth(saved.date);
+                      },
+                    )
+                  : null,
             ),
           );
         }
@@ -307,9 +398,16 @@ class _HomeShellState extends State<HomeShell> {
                               onEditExpense: (expense) =>
                                   _openExpenseForm(initialExpense: expense),
                               onDismissExpense: _handleSwipeDismiss,
+                              monthlyBudgetMinor:
+                                  widget.settingsController.monthlyBudgetMinor,
+                              onEditBudget: () => showBudgetEditor(
+                                context,
+                                currency: currency,
+                                settingsController: widget.settingsController,
+                              ),
                             ),
                             const _ChartPlaceholderTab(),
-                            _SettingsTab(
+                            SettingsScreen(
                               settingsController: widget.settingsController,
                             ),
                           ],
@@ -623,167 +721,15 @@ class _ChartPlaceholderTab extends StatelessWidget {
   }
 }
 
-class _SettingsTab extends StatelessWidget {
-  const _SettingsTab({required this.settingsController});
-
-  final SettingsController settingsController;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = PocketThemeTokens.of(context);
-    final currency = settingsController.currency!;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
-      children: [
-        _TabletCentered(
-          child: StaggeredEntrance(
-            index: 0,
-            child: _DepthCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: tokens.subtleSurface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: tokens.cardBorder),
-                  ),
-                  child: Icon(
-                    Icons.payments_outlined,
-                    color: colors.primary,
-                  ),
-                ),
-                title: Text(
-                  'Currency',
-                  style: theme.textTheme.titleMedium,
-                ),
-                subtitle: Text('${currency.name} (${currency.code})'),
-                trailing: Chip(
-                  backgroundColor: tokens.subtleSurface,
-                  side: BorderSide(color: tokens.cardBorder),
-                  label: const Text('Locked'),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        _TabletCentered(
-          child: StaggeredEntrance(
-            index: 1,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'APPEARANCE',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _DepthCard(
-                  padding: const EdgeInsets.all(14),
-                  child: SegmentedButton<ThemeMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text('System'),
-                        icon: Icon(Icons.brightness_auto_outlined),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode_outlined),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode_outlined),
-                      ),
-                    ],
-                    selected: {settingsController.themeMode},
-                    onSelectionChanged: (selection) {
-                      HapticFeedback.selectionClick();
-                      settingsController.setThemeMode(selection.first);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        _TabletCentered(
-          child: StaggeredEntrance(
-            index: 2,
-            child: _DepthCard(
-              padding: const EdgeInsets.all(18),
-              useSubtleTint: true,
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.shield_outlined,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Private • Offline • Simple',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'All preferences and ledger data stay locally on your device.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Subtle top-lit gradient surface card with hairline border & soft elevation.
 class _DepthCard extends StatelessWidget {
   const _DepthCard({
     required this.child,
     this.padding = const EdgeInsets.all(20),
-    this.useSubtleTint = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final bool useSubtleTint;
 
   @override
   Widget build(BuildContext context) {
@@ -792,8 +738,7 @@ class _DepthCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: useSubtleTint ? tokens.subtleSurface : null,
-        gradient: useSubtleTint ? null : tokens.cardGradient,
+        gradient: tokens.cardGradient,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: tokens.cardBorder),
         boxShadow: [

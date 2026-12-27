@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import 'compact_calendar_picker.dart';
 
 /// Material 3 pill control for switching between the current month and earlier
-/// months (`<  December 2026  >`), with directional slide + fade transitions.
+/// months (`<  December 2026  >`), with directional slide + fade transitions
+/// and a tappable center label that opens [CompactCalendarPicker].
 class MonthSwitcher extends StatefulWidget {
   const MonthSwitcher({
     super.key,
@@ -14,6 +16,9 @@ class MonthSwitcher extends StatefulWidget {
     required this.onPrevious,
     required this.onNext,
     this.onHero = false,
+    this.currentDate,
+    this.selectedDate,
+    this.onMonthSelected,
   });
 
   final DateTime selectedMonth;
@@ -25,6 +30,15 @@ class MonthSwitcher extends StatefulWidget {
   /// otherwise uses standard surface/border tokens for light and dark cards.
   final bool onHero;
 
+  /// Optional current date anchor passed to [showCompactCalendarPicker].
+  final DateTime? currentDate;
+
+  /// Optional highlighted day passed to [showCompactCalendarPicker].
+  final DateTime? selectedDate;
+
+  /// Called when the user selects a date or month from [CompactCalendarPicker].
+  final ValueChanged<DateTime>? onMonthSelected;
+
   @override
   State<MonthSwitcher> createState() => _MonthSwitcherState();
 }
@@ -34,6 +48,21 @@ class _MonthSwitcherState extends State<MonthSwitcher> {
 
   static DateTime _normalizeMonth(DateTime date) =>
       DateTime(date.year, date.month);
+
+  Future<void> _handleOpenPicker() async {
+    HapticFeedback.selectionClick();
+    final onMonthSelected = widget.onMonthSelected;
+    if (onMonthSelected == null) return;
+    final picked = await showCompactCalendarPicker(
+      context,
+      selectedMonth: _normalizeMonth(widget.selectedMonth),
+      currentDate: widget.currentDate ?? DateTime.now(),
+      selectedDate: widget.selectedDate,
+    );
+    if (picked != null && mounted) {
+      onMonthSelected(picked);
+    }
+  }
 
   @override
   void didUpdateWidget(covariant MonthSwitcher oldWidget) {
@@ -100,48 +129,76 @@ class _MonthSwitcherState extends State<MonthSwitcher> {
               icon: const Icon(Icons.chevron_left_rounded),
             ),
             Flexible(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: ClipRect(
-                  child: AnimatedSwitcher(
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 240),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        ...previousChildren,
-                        ?currentChild,
-                      ],
-                    ),
-                    transitionBuilder: (child, animation) {
-                      if (disableAnimations) return child;
-                      final isIncoming =
-                          child.key == ValueKey<DateTime>(normalizedMonth);
-                      final beginOffset = isIncoming
-                          ? Offset(_direction * 0.22, 0)
-                          : Offset(-_direction * 0.22, 0);
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: beginOffset,
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: const Key('month_picker_trigger'),
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _handleOpenPicker,
+                  child: Semantics(
+                    button: true,
+                    label:
+                        'Select month or date, currently ${DateFormatter.monthYear(normalizedMonth)}',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRect(
+                              child: AnimatedSwitcher(
+                                duration: disableAnimations
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 240),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                layoutBuilder:
+                                    (currentChild, previousChildren) => Stack(
+                                  alignment: Alignment.center,
+                                  children: <Widget>[
+                                    ...previousChildren,
+                                    ?currentChild,
+                                  ],
+                                ),
+                                transitionBuilder: (child, animation) {
+                                  if (disableAnimations) return child;
+                                  final isIncoming = child.key ==
+                                      ValueKey<DateTime>(normalizedMonth);
+                                  final beginOffset = isIncoming
+                                      ? Offset(_direction * 0.22, 0)
+                                      : Offset(-_direction * 0.22, 0);
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: beginOffset,
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  DateFormatter.monthYear(normalizedMonth),
+                                  key: ValueKey<DateTime>(normalizedMonth),
+                                  maxLines: 1,
+                                  textAlign: TextAlign.center,
+                                  style: labelStyle,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: foregroundColor.withValues(alpha: 0.85),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                    child: FittedBox(
-                      key: ValueKey<DateTime>(normalizedMonth),
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        DateFormatter.monthYear(normalizedMonth),
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        style: labelStyle,
                       ),
                     ),
                   ),

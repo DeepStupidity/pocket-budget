@@ -133,7 +133,56 @@ class MoneyFormatter {
 
   /// Validates user-entered expense input against syntax and the per-expense
   /// maximum cap for [currency].
-  static String? validateExpenseInput(String rawInput, AppCurrency currency) {
+  static String? validateExpenseInput(String rawInput, AppCurrency currency) =>
+      _validateAmountInput(
+        rawInput,
+        currency,
+        maxMinor: currency.maxExpenseMinor,
+        maxErrorBuilder: maxExpenseError,
+      );
+
+  /// Parses [rawInput] into minor units iff [validateExpenseInput] succeeds.
+  static int? parseValidExpenseMinor(String rawInput, AppCurrency currency) {
+    if (validateExpenseInput(rawInput, currency) != null) {
+      return null;
+    }
+    return parseToMinor(rawInput, currency);
+  }
+
+  /// Returns whether [amountMinor] is a positive amount within the monthly
+  /// budget maximum for [currency].
+  static bool isWithinBudgetCap(int amountMinor, AppCurrency currency) =>
+      amountMinor > 0 && amountMinor <= currency.maxBudgetMinor;
+
+  /// User-facing validation error when a budget exceeds
+  /// [AppCurrency.maxBudgetMinor].
+  static String maxBudgetError(AppCurrency currency) =>
+      'Maximum budget is ${format(currency.maxBudgetMinor, currency)}';
+
+  /// Validates user-entered monthly budget input against syntax and the
+  /// monthly budget maximum cap for [currency].
+  static String? validateBudgetInput(String rawInput, AppCurrency currency) =>
+      _validateAmountInput(
+        rawInput,
+        currency,
+        maxMinor: currency.maxBudgetMinor,
+        maxErrorBuilder: maxBudgetError,
+      );
+
+  /// Parses [rawInput] into minor units iff [validateBudgetInput] succeeds.
+  static int? parseValidBudgetMinor(String rawInput, AppCurrency currency) {
+    if (validateBudgetInput(rawInput, currency) != null) {
+      return null;
+    }
+    return parseToMinor(rawInput, currency);
+  }
+
+  static String? _validateAmountInput(
+    String rawInput,
+    AppCurrency currency, {
+    required int maxMinor,
+    required String Function(AppCurrency) maxErrorBuilder,
+  }) {
     final cleaned = _cleanInput(rawInput, currency);
     if (!_matchesCurrencyPattern(cleaned, currency)) {
       return invalidExpenseError(currency);
@@ -142,21 +191,13 @@ class MoneyFormatter {
     final parsed = parseToMinor(rawInput, currency);
     if (parsed == null) {
       return _nonZeroDigitPattern.hasMatch(cleaned)
-          ? maxExpenseError(currency)
+          ? maxErrorBuilder(currency)
           : invalidExpenseError(currency);
     }
-    if (parsed > currency.maxExpenseMinor) {
-      return maxExpenseError(currency);
+    if (parsed > maxMinor) {
+      return maxErrorBuilder(currency);
     }
     return null;
-  }
-
-  /// Parses [rawInput] into minor units iff [validateExpenseInput] succeeds.
-  static int? parseValidExpenseMinor(String rawInput, AppCurrency currency) {
-    if (validateExpenseInput(rawInput, currency) != null) {
-      return null;
-    }
-    return parseToMinor(rawInput, currency);
   }
 }
 

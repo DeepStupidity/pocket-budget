@@ -50,6 +50,8 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> clearMonthlyBudget() => setMonthlyBudget(null);
+
   Future<void> setThemeMode(ThemeMode mode) async {
     if (_settings.themeMode == mode) return;
     await _repository.saveThemeMode(mode);
