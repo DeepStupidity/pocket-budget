@@ -1,5 +1,7 @@
 <p align="center">
-  <img src="docs/screenshots/hero_banner.png" alt="Pocket Budget — Quiet Luxury Emerald & Porcelain Showcase" width="100%" />
+  <a href="https://deepstupidity.github.io/pocket-budget/#launch-film">
+    <img src="docs/media/video_poster.jpg" alt="Play Pocket Budget 40s Launch Film" width="100%" />
+  </a>
 </p>
 
 <h1 align="center">Pocket Budget</h1>
@@ -18,9 +20,8 @@
 </p>
 
 <p align="center">
-  <a href="https://deepstupidity.github.io/pocket-budget/"><strong>Live Portfolio Showcase</strong></a> •
-  <a href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget_Launch_40s.mp4"><strong>Watch 40s Launch Film (1080p60)</strong></a> •
-  <a href="https://github.com/DeepStupidity/pocket-budget/releases/latest"><strong>Download Android APK (v1.0.0)</strong></a> •
+  <a href="https://deepstupidity.github.io/pocket-budget/"><strong>Watch Launch Film &amp; Portfolio Page</strong></a> •
+  <a href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget-v1.0.0.apk"><strong>Download Android APK (v1.0.0)</strong></a> •
   <a href="#architecture--folder-structure"><strong>Architecture</strong></a>
 </p>
 
