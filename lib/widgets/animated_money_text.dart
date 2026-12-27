@@ -12,7 +12,7 @@ class AnimatedMoneyText extends StatelessWidget {
     required this.amountMinor,
     required this.currency,
     this.style,
-    this.duration = const Duration(milliseconds: 450),
+    this.duration = const Duration(milliseconds: 360),
     this.curve = Curves.easeOutCubic,
     this.animateOnMount = false,
     this.textAlign,

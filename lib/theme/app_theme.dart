@@ -15,6 +15,16 @@ class PocketThemeTokens extends ThemeExtension<PocketThemeTokens> {
     required this.warningSurface,
     required this.dangerColor,
     required this.dangerSurface,
+    required this.canvasGradientStart,
+    required this.canvasGradientEnd,
+    required this.cardGradientTop,
+    required this.cardGradientBottom,
+    required this.heroGradientStart,
+    required this.heroGradientMiddle,
+    required this.heroGradientEnd,
+    required this.navBarBackground,
+    required this.navBarShadow,
+    required this.cardShadow,
   });
 
   final Color heroBackground;
@@ -27,31 +37,61 @@ class PocketThemeTokens extends ThemeExtension<PocketThemeTokens> {
   final Color warningSurface;
   final Color dangerColor;
   final Color dangerSurface;
+  final Color canvasGradientStart;
+  final Color canvasGradientEnd;
+  final Color cardGradientTop;
+  final Color cardGradientBottom;
+  final Color heroGradientStart;
+  final Color heroGradientMiddle;
+  final Color heroGradientEnd;
+  final Color navBarBackground;
+  final Color navBarShadow;
+  final Color cardShadow;
 
   static const PocketThemeTokens light = PocketThemeTokens(
-    heroBackground: Color(0xFF0F2421),
-    heroForeground: Color(0xFFF4FAF8),
-    heroMuted: Color(0xFFA7C4BE),
+    heroBackground: Color(0xFF0A2420),
+    heroForeground: Color(0xFFF6FCFA),
+    heroMuted: Color(0xFFA7CBC3),
     glowAccent: Color(0xFF14B8A6),
-    cardBorder: Color(0xFFE2EAE7),
-    subtleSurface: Color(0xFFEFF5F3),
+    cardBorder: Color(0xFFDDE7E3),
+    subtleSurface: Color(0xFFECF4F1),
     warningColor: Color(0xFFD97706),
     warningSurface: Color(0xFFFEF3C7),
     dangerColor: Color(0xFFDC2626),
     dangerSurface: Color(0xFFFEE2E2),
+    canvasGradientStart: Color(0xFFFAFDFC),
+    canvasGradientEnd: Color(0xFFEAF2EF),
+    cardGradientTop: Color(0xFFFFFFFF),
+    cardGradientBottom: Color(0xFFF5FAF8),
+    heroGradientStart: Color(0xFF081C19),
+    heroGradientMiddle: Color(0xFF0E342E),
+    heroGradientEnd: Color(0xFF0A221E),
+    navBarBackground: Color(0xF5FFFFFF),
+    navBarShadow: Color(0x180A2420),
+    cardShadow: Color(0x0D0F2421),
   );
 
   static const PocketThemeTokens dark = PocketThemeTokens(
-    heroBackground: Color(0xFF131C1A),
-    heroForeground: Color(0xFFF1F5F4),
-    heroMuted: Color(0xFF93A6A1),
+    heroBackground: Color(0xFF0F221F),
+    heroForeground: Color(0xFFF4FAF8),
+    heroMuted: Color(0xFF96B5AE),
     glowAccent: Color(0xFF2DD4BF),
-    cardBorder: Color(0xFF22302C),
-    subtleSurface: Color(0xFF192623),
+    cardBorder: Color(0xFF233530),
+    subtleSurface: Color(0xFF172522),
     warningColor: Color(0xFFFBBF24),
     warningSurface: Color(0xFF33250B),
     dangerColor: Color(0xFFF87171),
     dangerSurface: Color(0xFF351416),
+    canvasGradientStart: Color(0xFF070D0C),
+    canvasGradientEnd: Color(0xFF0E1917),
+    cardGradientTop: Color(0xFF172421),
+    cardGradientBottom: Color(0xFF101A18),
+    heroGradientStart: Color(0xFF0C2420),
+    heroGradientMiddle: Color(0xFF153B34),
+    heroGradientEnd: Color(0xFF0A1C19),
+    navBarBackground: Color(0xF0131F1D),
+    navBarShadow: Color(0x66000000),
+    cardShadow: Color(0x38000000),
   );
 
   /// Safely resolves [PocketThemeTokens] from [context], falling back to
@@ -61,6 +101,28 @@ class PocketThemeTokens extends ThemeExtension<PocketThemeTokens> {
     return theme.extension<PocketThemeTokens>() ??
         (theme.brightness == Brightness.dark ? dark : light);
   }
+
+  /// Soft multi-stop gradient for the main scaffold background.
+  LinearGradient get canvasGradient => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [canvasGradientStart, canvasGradientEnd],
+  );
+
+  /// Subtle top-lit gradient for everyday elevated cards.
+  LinearGradient get cardGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [cardGradientTop, cardGradientBottom],
+  );
+
+  /// Rich deep emerald-obsidian gradient for the hero balance card.
+  LinearGradient get heroGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [heroGradientStart, heroGradientMiddle, heroGradientEnd],
+    stops: const [0.0, 0.55, 1.0],
+  );
 
   @override
   PocketThemeTokens copyWith({
@@ -74,6 +136,16 @@ class PocketThemeTokens extends ThemeExtension<PocketThemeTokens> {
     Color? warningSurface,
     Color? dangerColor,
     Color? dangerSurface,
+    Color? canvasGradientStart,
+    Color? canvasGradientEnd,
+    Color? cardGradientTop,
+    Color? cardGradientBottom,
+    Color? heroGradientStart,
+    Color? heroGradientMiddle,
+    Color? heroGradientEnd,
+    Color? navBarBackground,
+    Color? navBarShadow,
+    Color? cardShadow,
   }) {
     return PocketThemeTokens(
       heroBackground: heroBackground ?? this.heroBackground,
@@ -86,6 +158,16 @@ class PocketThemeTokens extends ThemeExtension<PocketThemeTokens> {
       warningSurface: warningSurface ?? this.warningSurface,
       dangerColor: dangerColor ?? this.dangerColor,
       dangerSurface: dangerSurface ?? this.dangerSurface,
+      canvasGradientStart: canvasGradientStart ?? this.canvasGradientStart,
+      canvasGradientEnd: canvasGradientEnd ?? this.canvasGradientEnd,
+      cardGradientTop: cardGradientTop ?? this.cardGradientTop,
+      cardGradientBottom: cardGradientBottom ?? this.cardGradientBottom,
+      heroGradientStart: heroGradientStart ?? this.heroGradientStart,
+      heroGradientMiddle: heroGradientMiddle ?? this.heroGradientMiddle,
+      heroGradientEnd: heroGradientEnd ?? this.heroGradientEnd,
+      navBarBackground: navBarBackground ?? this.navBarBackground,
+      navBarShadow: navBarShadow ?? this.navBarShadow,
+      cardShadow: cardShadow ?? this.cardShadow,
     );
   }
 
@@ -106,6 +188,22 @@ class PocketThemeTokens extends ThemeExtension<PocketThemeTokens> {
       warningSurface: Color.lerp(warningSurface, other.warningSurface, t)!,
       dangerColor: Color.lerp(dangerColor, other.dangerColor, t)!,
       dangerSurface: Color.lerp(dangerSurface, other.dangerSurface, t)!,
+      canvasGradientStart:
+          Color.lerp(canvasGradientStart, other.canvasGradientStart, t)!,
+      canvasGradientEnd:
+          Color.lerp(canvasGradientEnd, other.canvasGradientEnd, t)!,
+      cardGradientTop: Color.lerp(cardGradientTop, other.cardGradientTop, t)!,
+      cardGradientBottom:
+          Color.lerp(cardGradientBottom, other.cardGradientBottom, t)!,
+      heroGradientStart:
+          Color.lerp(heroGradientStart, other.heroGradientStart, t)!,
+      heroGradientMiddle:
+          Color.lerp(heroGradientMiddle, other.heroGradientMiddle, t)!,
+      heroGradientEnd: Color.lerp(heroGradientEnd, other.heroGradientEnd, t)!,
+      navBarBackground:
+          Color.lerp(navBarBackground, other.navBarBackground, t)!,
+      navBarShadow: Color.lerp(navBarShadow, other.navBarShadow, t)!,
+      cardShadow: Color.lerp(cardShadow, other.cardShadow, t)!,
     );
   }
 }
@@ -146,10 +244,10 @@ class AppTheme {
           isDark ? const Color(0xFF0D3D38) : const Color(0xFFCCFBF1),
       onPrimaryContainer:
           isDark ? const Color(0xFF99F6E4) : const Color(0xFF0F766E),
-      surface: isDark ? const Color(0xFF0B1110) : const Color(0xFFF8FAF9),
-      onSurface: isDark ? const Color(0xFFF1F5F4) : const Color(0xFF0F1A18),
+      surface: isDark ? const Color(0xFF09100F) : const Color(0xFFF6FAF8),
+      onSurface: isDark ? const Color(0xFFF2F7F6) : const Color(0xFF0C1715),
       onSurfaceVariant:
-          isDark ? const Color(0xFF93A6A1) : const Color(0xFF526460),
+          isDark ? const Color(0xFF90A8A2) : const Color(0xFF4F6460),
       surfaceContainerLowest: cardColor,
       surfaceContainerHighest: tokens.subtleSurface,
       outlineVariant: tokens.cardBorder,
@@ -164,8 +262,37 @@ class AppTheme {
     ).textTheme;
 
     final textTheme = baseTextTheme.copyWith(
+      displaySmall: tabularFigures(baseTextTheme.displaySmall).copyWith(
+        fontSize: 40,
+        height: 1.08,
+        letterSpacing: -1.2,
+        fontWeight: FontWeight.w800,
+      ),
       headlineLarge: tabularFigures(baseTextTheme.headlineLarge).copyWith(
-        letterSpacing: -0.5,
+        fontSize: 34,
+        height: 1.12,
+        letterSpacing: -0.9,
+        fontWeight: FontWeight.w800,
+      ),
+      headlineMedium: baseTextTheme.headlineMedium?.copyWith(
+        fontSize: 26,
+        height: 1.18,
+        letterSpacing: -0.6,
+        fontWeight: FontWeight.w700,
+      ),
+      titleLarge: baseTextTheme.titleLarge?.copyWith(
+        fontSize: 20,
+        letterSpacing: -0.35,
+        fontWeight: FontWeight.w700,
+      ),
+      titleMedium: baseTextTheme.titleMedium?.copyWith(
+        fontSize: 16,
+        letterSpacing: -0.15,
+        fontWeight: FontWeight.w600,
+      ),
+      labelSmall: baseTextTheme.labelSmall?.copyWith(
+        fontSize: 11.5,
+        letterSpacing: 0.85,
         fontWeight: FontWeight.w700,
       ),
     );
@@ -181,23 +308,17 @@ class AppTheme {
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: Colors.transparent,
         foregroundColor: colorScheme.onSurface,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: cardColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: tokens.cardBorder),
         ),
         margin: EdgeInsets.zero,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        elevation: 0,
-        backgroundColor: cardColor,
-        indicatorColor: colorScheme.primaryContainer,
-        surfaceTintColor: Colors.transparent,
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
@@ -227,23 +348,23 @@ class AppTheme {
         filled: true,
         fillColor: cardColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: tokens.cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: tokens.cardBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(54),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),

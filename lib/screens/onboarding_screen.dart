@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/brand_emblem.dart';
+import '../widgets/staggered_entrance.dart';
 
 /// First-launch screen where the user picks one currency (IQD or USD).
 class OnboardingScreen extends StatefulWidget {
@@ -18,8 +21,6 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const String _emblemAssetPath = 'assets/images/app_emblem.jpg';
-
   AppCurrency? _selected;
   bool _isSaving = false;
 
@@ -27,6 +28,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final chosen = _selected;
     if (chosen == null || _isSaving) return;
 
+    HapticFeedback.lightImpact();
     setState(() => _isSaving = true);
     try {
       await widget.onCurrencyConfirmed(chosen);
@@ -44,128 +46,155 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final tokens = PocketThemeTokens.of(context);
 
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Spacer(),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  tokens.glowAccent.withValues(alpha: 0.24),
-                                  tokens.glowAccent.withValues(alpha: 0.0),
-                                ],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color:
-                                      tokens.glowAccent.withValues(alpha: 0.18),
-                                  blurRadius: 28,
-                                  spreadRadius: -2,
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(22),
-                              child: SizedBox(
-                                width: 76,
-                                height: 76,
-                                child: Image.asset(
-                                  _emblemAssetPath,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Pocket Budget',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Simple offline expense tracking.\nNo login, no ads — all data stays on your phone.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 36),
-                        Text(
-                          'Choose your currency',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        for (final currency in AppCurrency.values) ...[
-                          _CurrencyOptionCard(
-                            currency: currency,
-                            isSelected: _selected == currency,
-                            onTap: () => setState(() => _selected = currency),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        const SizedBox(height: 4),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 18,
-                              color: colors.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'One currency is set per install with no automatic conversion.',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Spacer(flex: 2),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          key: const Key('onboarding_continue_button'),
-                          onPressed: _selected == null || _isSaving
-                              ? null
-                              : _confirmSelection,
-                          child: _isSaving
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text('Continue'),
-                        ),
-                      ],
-                    ),
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: tokens.canvasGradient),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.0, -0.85),
+                    radius: 1.05,
+                    colors: [
+                      tokens.glowAccent.withValues(
+                        alpha: theme.brightness == Brightness.dark ? 0.16 : 0.11,
+                      ),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
               ),
-            );
-          },
+            ),
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints:
+                          BoxConstraints(minHeight: constraints.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Spacer(),
+                              const Center(
+                                child: BrandEmblem(
+                                  size: 82,
+                                  glowOpacity: 0.26,
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              StaggeredEntrance(
+                                index: 0,
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      'Pocket Budget',
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.headlineMedium
+                                          ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.6,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Simple offline expense tracking.\nNo login, no ads — all data stays on your phone.',
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 36),
+                              StaggeredEntrance(
+                                index: 1,
+                                child: Text(
+                                  'Choose your currency',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              for (var i = 0;
+                                  i < AppCurrency.values.length;
+                                  i++) ...[
+                                StaggeredEntrance(
+                                  index: i + 2,
+                                  child: _CurrencyOptionCard(
+                                    currency: AppCurrency.values[i],
+                                    isSelected:
+                                        _selected == AppCurrency.values[i],
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(
+                                        () => _selected = AppCurrency.values[i],
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              const SizedBox(height: 4),
+                              StaggeredEntrance(
+                                index: 4,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 18,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'One currency is set per install with no automatic conversion.',
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Spacer(flex: 2),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                key: const Key('onboarding_continue_button'),
+                                onPressed: _selected == null || _isSaving
+                                    ? null
+                                    : _confirmSelection,
+                                child: _isSaving
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Text('Continue'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -191,61 +220,80 @@ class _CurrencyOptionCard extends StatelessWidget {
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final animDuration =
-        disableAnimations ? Duration.zero : const Duration(milliseconds: 200);
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 260);
     final example = MoneyFormatter.format(currency.exampleAmountMinor, currency);
 
     return AnimatedScale(
-      scale: isSelected && !disableAnimations ? 1.015 : 1.0,
+      scale: isSelected && !disableAnimations ? 1.018 : 1.0,
       duration: animDuration,
-      curve: Curves.easeOutCubic,
+      curve: Curves.easeOutBack,
       child: AnimatedContainer(
         duration: animDuration,
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: isSelected
-              ? colors.primaryContainer.withValues(alpha: 0.45)
-              : theme.cardColor,
-          borderRadius: BorderRadius.circular(16),
+          gradient: isSelected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    colors.primaryContainer.withValues(alpha: 0.65),
+                    colors.primaryContainer.withValues(alpha: 0.28),
+                  ],
+                )
+              : tokens.cardGradient,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? colors.primary : tokens.cardBorder,
             width: isSelected ? 2 : 1,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: tokens.glowAccent.withValues(alpha: 0.16),
-                    blurRadius: 18,
-                    spreadRadius: -2,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : const <BoxShadow>[],
+          boxShadow: [
+            BoxShadow(
+              color: isSelected
+                  ? tokens.glowAccent.withValues(alpha: 0.22)
+                  : tokens.cardShadow,
+              blurRadius: isSelected ? 22 : 12,
+              spreadRadius: -3,
+              offset: Offset(0, isSelected ? 8 : 4),
+            ),
+          ],
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             key: Key('currency_option_${currency.code}'),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: isSelected
-                        ? colors.primary
-                        : tokens.subtleSurface,
-                    foregroundColor: isSelected
-                        ? colors.onPrimary
-                        : colors.onSurfaceVariant,
-                    child: Text(
-                      currency.code == 'USD' ? r'$' : 'IQD',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isSelected
-                            ? colors.onPrimary
-                            : colors.onSurfaceVariant,
+                  AnimatedContainer(
+                    duration: animDuration,
+                    curve: Curves.easeOutCubic,
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color:
+                          isSelected ? colors.primary : tokens.subtleSurface,
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: tokens.glowAccent.withValues(alpha: 0.3),
+                                blurRadius: 12,
+                              ),
+                            ]
+                          : const <BoxShadow>[],
+                    ),
+                    child: Center(
+                      child: Text(
+                        currency.code == 'USD' ? r'$' : 'IQD',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: isSelected
+                              ? colors.onPrimary
+                              : colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -257,10 +305,10 @@ class _CurrencyOptionCard extends StatelessWidget {
                         Text(
                           '${currency.name} (${currency.code})',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           'Example: $example',
                           style: AppTheme.tabularFigures(
@@ -274,8 +322,12 @@ class _CurrencyOptionCard extends StatelessWidget {
                   ),
                   AnimatedSwitcher(
                     duration: animDuration,
-                    switchInCurve: Curves.easeOutCubic,
+                    switchInCurve: Curves.easeOutBack,
                     switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                      scale: animation,
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
                     child: Icon(
                       isSelected
                           ? Icons.check_circle_rounded

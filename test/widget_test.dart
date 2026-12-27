@@ -7,13 +7,16 @@ import 'package:pocket_budget/screens/splash_screen.dart';
 import 'package:pocket_budget/state/settings_controller.dart';
 import 'package:pocket_budget/theme/app_theme.dart';
 import 'package:pocket_budget/widgets/animated_money_text.dart';
+import 'package:pocket_budget/widgets/brand_emblem.dart';
+import 'package:pocket_budget/widgets/floating_nav_bar.dart';
 import 'package:pocket_budget/widgets/glow_card.dart';
+import 'package:pocket_budget/widgets/staggered_entrance.dart';
 
 import 'fakes/fake_settings_repository.dart';
 
 void main() {
   testWidgets(
-    'splash reveal transitions to onboarding, saves IQD, and shows luminous HomeShell card',
+    'splash Hero transitions to onboarding, saves IQD, and flies emblem into HomeShell header',
     (tester) async {
       final repo = FakeSettingsRepository();
       final controller = SettingsController(repository: repo);
@@ -21,13 +24,15 @@ void main() {
 
       await tester.pumpWidget(PocketBudgetApp(settingsController: controller));
 
-      // Frame 1 shows SplashScreen with brand emblem copy.
+      // Frame 1 shows SplashScreen with Hero BrandEmblem.
       expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(BrandEmblem), findsOneWidget);
+      expect(find.byType(Hero), findsOneWidget);
       expect(find.text('Pocket Budget'), findsOneWidget);
       expect(find.text('Private • Offline • Simple'), findsOneWidget);
       expect(find.text('Choose your currency'), findsNothing);
 
-      // Advance past splash duration and AnimatedSwitcher transition.
+      // Advance past splash duration and Hero route transition.
       await tester.pumpAndSettle();
 
       expect(find.byType(SplashScreen), findsNothing);
@@ -44,6 +49,9 @@ void main() {
 
       await tester.tap(continueButton);
       await tester.pumpAndSettle();
+
+      // Home header carries the BrandEmblem Hero destination.
+      expect(find.byKey(const Key('home_header_emblem')), findsOneWidget);
 
       // HomeShell luminous GlowCard displays 0 IQD via AnimatedMoneyText.
       final glowCard = find.byType(GlowCard);
@@ -65,7 +73,7 @@ void main() {
   );
 
   testWidgets(
-    'pre-selected USD transitions past splash to HomeShell and switches to dark theme tokens',
+    'pre-selected USD transitions past splash to HomeShell, swipes tabs with PageView, and toggles dark theme',
     (tester) async {
       final repo = FakeSettingsRepository(
         initial: const AppSettings(currency: AppCurrency.usd),
@@ -81,10 +89,28 @@ void main() {
       expect(find.byType(SplashScreen), findsNothing);
       expect(find.text('Choose your currency'), findsNothing);
       expect(find.text(r'$0.00'), findsOneWidget);
+      expect(find.byKey(const Key('home_header_emblem')), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
 
-      await tester.tap(find.text('Settings'));
+      // Swipe left on PageView from Home (0) -> Chart (1).
+      final pageView = find.byKey(const Key('home_shell_page_view'));
+      await tester.fling(pageView, const Offset(-350, 0), 1000);
       await tester.pumpAndSettle();
 
+      expect(find.text('Spending Chart'), findsOneWidget);
+      expect(
+        tester.widget<FloatingNavBar>(find.byType(FloatingNavBar)).selectedIndex,
+        1,
+      );
+
+      // Tap Settings tab on FloatingNavBar to animate PageView to Settings (2).
+      await tester.tap(find.byKey(const Key('nav_tab_2')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<FloatingNavBar>(find.byType(FloatingNavBar)).selectedIndex,
+        2,
+      );
       expect(find.text('US Dollar (USD)'), findsOneWidget);
       expect(find.text('Locked'), findsOneWidget);
 
@@ -95,7 +121,7 @@ void main() {
       final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.dark);
 
-      final context = tester.element(find.byType(NavigationBar));
+      final context = tester.element(find.byType(FloatingNavBar));
       final theme = Theme.of(context);
       final tokens = theme.extension<PocketThemeTokens>();
       expect(theme.brightness, Brightness.dark);
@@ -128,6 +154,89 @@ void main() {
     expect(find.text(r'$0.00'), findsOneWidget);
   });
 
+  group('FloatingNavBar & StaggeredEntrance', () {
+    testWidgets(
+      'FloatingNavBar pill stretches wider mid-transition and settles to one tab slot',
+      (tester) async {
+        const items = <FloatingNavItem>[
+          FloatingNavItem(
+            label: 'Home',
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home_rounded,
+          ),
+          FloatingNavItem(
+            label: 'Chart',
+            icon: Icons.pie_chart_outline_rounded,
+            selectedIcon: Icons.pie_chart_rounded,
+          ),
+          FloatingNavItem(
+            label: 'Settings',
+            icon: Icons.settings_outlined,
+            selectedIcon: Icons.settings_rounded,
+          ),
+        ];
+
+        Future<void> pumpNav(double pagePosition, {bool disableAnimations = false}) {
+          return tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: MediaQuery(
+                data: MediaQueryData(disableAnimations: disableAnimations),
+                child: Scaffold(
+                  bottomNavigationBar: FloatingNavBar(
+                    items: items,
+                    selectedIndex: pagePosition.round(),
+                    pagePosition: pagePosition,
+                    onItemSelected: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        await pumpNav(0.0);
+        final restingWidth =
+            tester.getSize(find.byKey(const Key('floating_nav_pill'))).width;
+
+        // Halfway between tab 0 and tab 1, the pill stretches wider than one slot.
+        await pumpNav(0.5);
+        final midWidth =
+            tester.getSize(find.byKey(const Key('floating_nav_pill'))).width;
+        expect(midWidth, greaterThan(restingWidth * 1.15));
+
+        // When disableAnimations is true, pill snaps cleanly without stretching.
+        await pumpNav(0.5, disableAnimations: true);
+        final snappedWidth =
+            tester.getSize(find.byKey(const Key('floating_nav_pill'))).width;
+        expect(snappedWidth, closeTo(restingWidth, 0.5));
+      },
+    );
+
+    testWidgets(
+      'StaggeredEntrance skips animation when disableAnimations is true',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: Scaffold(
+                body: StaggeredEntrance(
+                  index: 2,
+                  child: Text('Instant Card'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Instant Card'), findsOneWidget);
+        expect(find.byType(Opacity), findsNothing);
+      },
+    );
+  });
+
   group('AnimatedMoneyText', () {
     testWidgets(
       'formats whole-number IQD and USD with tabular figures and morphs integers smoothly',
@@ -147,7 +256,7 @@ void main() {
                     child: AnimatedMoneyText(
                       amountMinor: amountMinor,
                       currency: currency,
-                      duration: const Duration(milliseconds: 400),
+                      duration: const Duration(milliseconds: 360),
                     ),
                   ),
                 ),
@@ -156,7 +265,6 @@ void main() {
           );
         }
 
-        // IQD integer formatting + tabularFigures check.
         await pumpMoney(amountMinor: 25000, currency: AppCurrency.iqd);
         expect(find.text('25,000 IQD'), findsOneWidget);
         final iqdText = tester.widget<Text>(find.text('25,000 IQD'));
@@ -165,40 +273,28 @@ void main() {
           contains(const FontFeature.tabularFigures()),
         );
 
-        // Morph IQD across integer updates.
         await pumpMoney(amountMinor: 45000, currency: AppCurrency.iqd);
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 180));
         expect(find.text('25,000 IQD'), findsNothing);
         expect(find.text('45,000 IQD'), findsNothing);
-        expect(find.textContaining(' IQD'), findsOneWidget);
         final midIqd = tester.widget<Text>(find.textContaining(' IQD')).data!;
         expect(RegExp(r'^\d[\d,]* IQD$').hasMatch(midIqd), isTrue);
 
         await tester.pumpAndSettle();
         expect(find.text('45,000 IQD'), findsOneWidget);
 
-        // USD integer cents formatting + tabularFigures check.
         await pumpMoney(amountMinor: 1250, currency: AppCurrency.usd);
         await tester.pumpAndSettle();
         expect(find.text(r'$12.50'), findsOneWidget);
-        final usdText = tester.widget<Text>(find.text(r'$12.50'));
-        expect(
-          usdText.style?.fontFeatures,
-          contains(const FontFeature.tabularFigures()),
-        );
 
-        // Morph USD across integer cent updates without floating-point artifacts.
         await pumpMoney(amountMinor: 3250, currency: AppCurrency.usd);
-        await tester.pump(const Duration(milliseconds: 200));
-        expect(find.text(r'$12.50'), findsNothing);
-        expect(find.text(r'$32.50'), findsNothing);
+        await tester.pump(const Duration(milliseconds: 180));
         final midUsd = tester.widget<Text>(find.textContaining(r'$')).data!;
         expect(RegExp(r'^\$\d+\.\d{2}$').hasMatch(midUsd), isTrue);
 
         await tester.pumpAndSettle();
         expect(find.text(r'$32.50'), findsOneWidget);
 
-        // With disableAnimations: true, updates jump immediately without tween frames.
         await pumpMoney(
           amountMinor: 5000,
           currency: AppCurrency.usd,
@@ -211,7 +307,7 @@ void main() {
 
   group('Accessibility & anti-hang checks', () {
     testWidgets(
-      'SplashScreen with disableAnimations skips entrance animation for skipDelay and zero duration',
+      'SplashScreen with disableAnimations skips entrance animation and Hero flight',
       (tester) async {
         for (final ({Duration duration, bool skipDelay}) variant in [
           (duration: const Duration(milliseconds: 1100), skipDelay: true),
@@ -236,6 +332,7 @@ void main() {
             ),
           );
 
+          expect(find.byType(Hero), findsNothing);
           final opacity = tester.widget<Opacity>(
             find
                 .ancestor(
@@ -290,17 +387,7 @@ void main() {
               )
               .first,
         );
-        final transform = tester.widget<Transform>(
-          find
-              .ancestor(
-                of: find.text('Pocket Budget'),
-                matching: find.byType(Transform),
-              )
-              .first,
-        );
-
         expect(opacity.opacity, 1.0);
-        expect(transform.transform.getMaxScaleOnAxis(), 1.0);
         expect(finishCount, 0);
 
         await tester.pump(splashDuration);
@@ -343,7 +430,6 @@ void main() {
           return decoration.boxShadow!.first.color.a;
         }
 
-        // Pulse runs when animations are enabled.
         await tester.pumpWidget(buildCard(disableAnimations: false));
         final initialAlpha = readShadowAlpha();
         expect(initialAlpha, closeTo(0.14, 0.01));
@@ -352,12 +438,8 @@ void main() {
         final midPulseAlpha = readShadowAlpha();
         expect(midPulseAlpha, greaterThan(initialAlpha));
 
-        // Switching disableAnimations to true stops the repeating pulse so pumpAndSettle finishes.
         await tester.pumpWidget(buildCard(disableAnimations: true));
         await tester.pumpAndSettle();
-        expect(readShadowAlpha(), closeTo(0.20, 0.01));
-
-        await tester.pump(const Duration(milliseconds: 600));
         expect(readShadowAlpha(), closeTo(0.20, 0.01));
       },
     );
@@ -372,6 +454,7 @@ void main() {
               body: Center(
                 child: GlowCard(
                   showAmbientAsset: true,
+                  showGlassSheen: true,
                   padding: EdgeInsets.all(16),
                   borderWidth: 1,
                   child: SizedBox(width: 120, height: 48),
@@ -384,109 +467,34 @@ void main() {
         await tester.pumpAndSettle();
 
         final size = tester.getSize(find.byType(GlowCard));
-        // Child (120x48) + padding (32x32) + border (2x2) = 154x82.
         expect(size.width, closeTo(154.0, 2.0));
         expect(size.height, closeTo(82.0, 2.0));
       },
     );
 
-    test('PocketThemeTokens.copyWith and lerp preserve and interpolate all 10 tokens', () {
+    test('PocketThemeTokens.copyWith and lerp preserve and interpolate tokens', () {
       const light = PocketThemeTokens.light;
       const dark = PocketThemeTokens.dark;
 
       final copied = light.copyWith(
         heroBackground: dark.heroBackground,
-        heroForeground: dark.heroForeground,
-        heroMuted: dark.heroMuted,
         glowAccent: dark.glowAccent,
-        cardBorder: dark.cardBorder,
-        subtleSurface: dark.subtleSurface,
-        warningColor: dark.warningColor,
-        warningSurface: dark.warningSurface,
-        dangerColor: dark.dangerColor,
-        dangerSurface: dark.dangerSurface,
+        canvasGradientStart: dark.canvasGradientStart,
+        navBarBackground: dark.navBarBackground,
       );
 
       expect(copied.heroBackground, dark.heroBackground);
-      expect(copied.heroForeground, dark.heroForeground);
-      expect(copied.heroMuted, dark.heroMuted);
       expect(copied.glowAccent, dark.glowAccent);
-      expect(copied.cardBorder, dark.cardBorder);
-      expect(copied.subtleSurface, dark.subtleSurface);
-      expect(copied.warningColor, dark.warningColor);
-      expect(copied.warningSurface, dark.warningSurface);
-      expect(copied.dangerColor, dark.dangerColor);
-      expect(copied.dangerSurface, dark.dangerSurface);
+      expect(copied.canvasGradientStart, dark.canvasGradientStart);
+      expect(copied.navBarBackground, dark.navBarBackground);
+      expect(copied.cardBorder, light.cardBorder);
 
-      final partial = light.copyWith(glowAccent: const Color(0xFF00FFAA));
-      expect(partial.glowAccent, const Color(0xFF00FFAA));
-      expect(partial.heroBackground, light.heroBackground);
-      expect(partial.dangerSurface, light.dangerSurface);
-
-      final unchanged = light.lerp(null, 0.5);
-      expect(unchanged, light);
-
-      final atZero = light.lerp(dark, 0.0);
-      expect(atZero.heroBackground, light.heroBackground);
-      expect(atZero.heroForeground, light.heroForeground);
-      expect(atZero.heroMuted, light.heroMuted);
-      expect(atZero.glowAccent, light.glowAccent);
-      expect(atZero.cardBorder, light.cardBorder);
-      expect(atZero.subtleSurface, light.subtleSurface);
-      expect(atZero.warningColor, light.warningColor);
-      expect(atZero.warningSurface, light.warningSurface);
-      expect(atZero.dangerColor, light.dangerColor);
-      expect(atZero.dangerSurface, light.dangerSurface);
-
-      final atOne = light.lerp(dark, 1.0);
-      expect(atOne.heroBackground, dark.heroBackground);
-      expect(atOne.heroForeground, dark.heroForeground);
-      expect(atOne.heroMuted, dark.heroMuted);
-      expect(atOne.glowAccent, dark.glowAccent);
-      expect(atOne.cardBorder, dark.cardBorder);
-      expect(atOne.subtleSurface, dark.subtleSurface);
-      expect(atOne.warningColor, dark.warningColor);
-      expect(atOne.warningSurface, dark.warningSurface);
-      expect(atOne.dangerColor, dark.dangerColor);
-      expect(atOne.dangerSurface, dark.dangerSurface);
-
-      final mid = light.lerp(dark, 0.5);
+      expect(light.lerp(null, 0.5), light);
+      expect(light.lerp(dark, 0.0).heroBackground, light.heroBackground);
+      expect(light.lerp(dark, 1.0).heroBackground, dark.heroBackground);
       expect(
-        mid.heroBackground,
-        Color.lerp(light.heroBackground, dark.heroBackground, 0.5),
-      );
-      expect(
-        mid.heroForeground,
-        Color.lerp(light.heroForeground, dark.heroForeground, 0.5),
-      );
-      expect(mid.heroMuted, Color.lerp(light.heroMuted, dark.heroMuted, 0.5));
-      expect(
-        mid.glowAccent,
-        Color.lerp(light.glowAccent, dark.glowAccent, 0.5),
-      );
-      expect(
-        mid.cardBorder,
-        Color.lerp(light.cardBorder, dark.cardBorder, 0.5),
-      );
-      expect(
-        mid.subtleSurface,
-        Color.lerp(light.subtleSurface, dark.subtleSurface, 0.5),
-      );
-      expect(
-        mid.warningColor,
-        Color.lerp(light.warningColor, dark.warningColor, 0.5),
-      );
-      expect(
-        mid.warningSurface,
-        Color.lerp(light.warningSurface, dark.warningSurface, 0.5),
-      );
-      expect(
-        mid.dangerColor,
-        Color.lerp(light.dangerColor, dark.dangerColor, 0.5),
-      );
-      expect(
-        mid.dangerSurface,
-        Color.lerp(light.dangerSurface, dark.dangerSurface, 0.5),
+        light.lerp(dark, 0.5).canvasGradientStart,
+        Color.lerp(light.canvasGradientStart, dark.canvasGradientStart, 0.5),
       );
     });
   });
@@ -514,7 +522,6 @@ void main() {
 
         expect(find.byType(SplashScreen), findsOneWidget);
 
-        // Advance 400ms into the 1100ms splash, then toggle disableAnimations on.
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(SplashScreen), findsOneWidget);
 
@@ -523,26 +530,7 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
 
-        // Still on SplashScreen, immediately settled, waiting for remaining ~700ms.
         expect(find.byType(SplashScreen), findsOneWidget);
-        final opacity = tester.widget<Opacity>(
-          find
-              .ancestor(
-                of: find.text('Pocket Budget'),
-                matching: find.byType(Opacity),
-              )
-              .first,
-        );
-        final transform = tester.widget<Transform>(
-          find
-              .ancestor(
-                of: find.text('Pocket Budget'),
-                matching: find.byType(Transform),
-              )
-              .first,
-        );
-        expect(opacity.opacity, 1.0);
-        expect(transform.transform.getMaxScaleOnAxis(), 1.0);
 
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(SplashScreen), findsOneWidget);

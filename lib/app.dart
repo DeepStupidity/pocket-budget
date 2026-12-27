@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'models/app_settings.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
@@ -7,6 +8,10 @@ import 'state/settings_controller.dart';
 import 'theme/app_theme.dart';
 
 /// Root widget for Pocket Budget.
+///
+/// Uses real [Navigator] route replacement with a custom fade transition so
+/// [Hero] flies the brand emblem smoothly from [SplashScreen] into the
+/// [OnboardingScreen] or [HomeShell] header.
 class PocketBudgetApp extends StatefulWidget {
   const PocketBudgetApp({
     super.key,
@@ -24,27 +29,57 @@ class PocketBudgetApp extends StatefulWidget {
 }
 
 class _PocketBudgetAppState extends State<PocketBudgetApp> {
-  late bool _showingSplash;
-
-  @override
-  void initState() {
-    super.initState();
-    _showingSplash = widget.showSplash;
-  }
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void didUpdateWidget(covariant PocketBudgetApp oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.showSplash && _showingSplash) {
-      _showingSplash = false;
-    } else if (widget.showSplash && !oldWidget.showSplash) {
-      _showingSplash = true;
+    if (!widget.showSplash && oldWidget.showSplash) {
+      final nav = _navigatorKey.currentState;
+      if (nav != null) {
+        nav.pushAndRemoveUntil(
+          _buildMorphRoute(
+            disableAnimations: true,
+            builder: (_) => _buildDestination(),
+          ),
+          (_) => false,
+        );
+      }
     }
   }
 
-  void _handleSplashFinished() {
-    if (!mounted || !_showingSplash) return;
-    setState(() => _showingSplash = false);
+  Widget _buildDestination() {
+    if (!widget.settingsController.hasSelectedCurrency) {
+      return _OnboardingRouteHost(
+        settingsController: widget.settingsController,
+      );
+    }
+    return HomeShell(settingsController: widget.settingsController);
+  }
+
+  PageRoute<void> _buildMorphRoute({
+    required bool disableAnimations,
+    required WidgetBuilder builder,
+  }) {
+    return PageRouteBuilder<void>(
+      transitionDuration:
+          disableAnimations ? Duration.zero : const Duration(milliseconds: 380),
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        if (disableAnimations) {
+          return child;
+        }
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: child,
+        );
+      },
+    );
   }
 
   @override
@@ -55,46 +90,98 @@ class _PocketBudgetAppState extends State<PocketBudgetApp> {
         return MaterialApp(
           title: 'Pocket Budget',
           debugShowCheckedModeBanner: false,
+          navigatorKey: _navigatorKey,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: widget.settingsController.themeMode,
-          home: Builder(
-            builder: (context) {
-              final disableAnimations =
-                  MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-
-              final Widget activeScreen;
-              if (_showingSplash) {
-                activeScreen = SplashScreen(
-                  key: const ValueKey('splash_screen'),
+          home: widget.showSplash
+              ? _SplashRouteHost(
                   duration: widget.splashDuration,
-                  skipDelay: widget.splashDuration <= Duration.zero,
-                  onFinished: _handleSplashFinished,
-                );
-              } else if (!widget.settingsController.hasSelectedCurrency) {
-                activeScreen = OnboardingScreen(
-                  key: const ValueKey('onboarding_screen'),
-                  onCurrencyConfirmed: widget.settingsController.selectCurrency,
-                );
-              } else {
-                activeScreen = HomeShell(
-                  key: const ValueKey('home_shell'),
-                  settingsController: widget.settingsController,
-                );
-              }
-
-              return AnimatedSwitcher(
-                duration: disableAnimations
-                    ? Duration.zero
-                    : const Duration(milliseconds: 320),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: activeScreen,
-              );
-            },
-          ),
+                  onNavigateNext: (splashContext) {
+                    final disableAnimations =
+                        MediaQuery.maybeDisableAnimationsOf(splashContext) ??
+                            false;
+                    Navigator.of(splashContext).pushReplacement(
+                      _buildMorphRoute(
+                        disableAnimations: disableAnimations,
+                        builder: (_) => _buildDestination(),
+                      ),
+                    );
+                  },
+                )
+              : _buildDestination(),
         );
       },
+    );
+  }
+}
+
+class _SplashRouteHost extends StatelessWidget {
+  const _SplashRouteHost({
+    required this.duration,
+    required this.onNavigateNext,
+  });
+
+  final Duration duration;
+  final void Function(BuildContext context) onNavigateNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return SplashScreen(
+      key: const ValueKey('splash_screen'),
+      duration: duration,
+      skipDelay: duration <= Duration.zero,
+      onFinished: () => onNavigateNext(context),
+    );
+  }
+}
+
+class _OnboardingRouteHost extends StatefulWidget {
+  const _OnboardingRouteHost({required this.settingsController});
+
+  final SettingsController settingsController;
+
+  @override
+  State<_OnboardingRouteHost> createState() => _OnboardingRouteHostState();
+}
+
+class _OnboardingRouteHostState extends State<_OnboardingRouteHost> {
+  bool _navigated = false;
+
+  Future<void> _handleConfirmed(AppCurrency currency) async {
+    await widget.settingsController.selectCurrency(currency);
+    if (!mounted || _navigated) return;
+    _navigated = true;
+
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    await Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 360),
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            HomeShell(settingsController: widget.settingsController),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          if (disableAnimations) return child;
+          return FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            ),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OnboardingScreen(
+      key: const ValueKey('onboarding_screen'),
+      onCurrencyConfirmed: _handleConfirmed,
     );
   }
 }

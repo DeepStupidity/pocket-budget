@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Rounded Material 3 hero/interactive card with subtle ambient radial glow,
-/// smooth border/color morphing, and optional tactile press-scale feedback.
+/// Rounded Material 3 hero/interactive card with soft gradient depth, subtle
+/// ambient radial glow, smooth border/color morphing, and tactile press-scale.
 class GlowCard extends StatefulWidget {
   const GlowCard({
     super.key,
@@ -13,14 +13,16 @@ class GlowCard extends StatefulWidget {
     this.padding = const EdgeInsets.all(20),
     this.borderRadius = 24,
     this.backgroundColor,
+    this.gradient,
     this.borderColor,
     this.borderWidth = 1,
     this.glowColor,
-    this.glowOpacity = 0.20,
+    this.glowOpacity = 0.22,
     this.showAmbientAsset = false,
+    this.showGlassSheen = false,
     this.enableGlowPulse = false,
     this.glowPulseCycles = 2,
-    this.pulseDuration = const Duration(milliseconds: 1200),
+    this.pulseDuration = const Duration(milliseconds: 3400),
   });
 
   final Widget child;
@@ -29,14 +31,25 @@ class GlowCard extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final Color? backgroundColor;
+  final Gradient? gradient;
   final Color? borderColor;
   final double borderWidth;
   final Color? glowColor;
   final double glowOpacity;
   final bool showAmbientAsset;
+  final bool showGlassSheen;
   final bool enableGlowPulse;
+
+  /// Number of forward+reverse breath cycles before stopping.
+  /// Pass `null` for a continuous slow ambient breath on live devices.
   final int? glowPulseCycles;
   final Duration pulseDuration;
+
+  /// True on live device/emulator builds (`WidgetsFlutterBinding`), false in
+  /// `flutter test` (`TestWidgetsFlutterBinding`) so continuous slow glows on
+  /// a phone never cause `tester.pumpAndSettle()` to hang.
+  static bool get isLiveAppBinding =>
+      WidgetsBinding.instance is WidgetsFlutterBinding;
 
   @override
   State<GlowCard> createState() => _GlowCardState();
@@ -151,13 +164,15 @@ class _GlowCardState extends State<GlowCard>
     final radius = BorderRadius.circular(widget.borderRadius);
     final effectiveBackground = widget.backgroundColor ??
         (widget.showAmbientAsset ? tokens.heroBackground : theme.cardColor);
+    final effectiveGradient = widget.gradient ??
+        (widget.showAmbientAsset ? tokens.heroGradient : null);
     final effectiveBorderColor = widget.borderColor ?? tokens.cardBorder;
     final effectiveGlowColor = widget.glowColor ?? tokens.glowAccent;
 
     final morphDuration =
-        disableAnimations ? Duration.zero : const Duration(milliseconds: 200);
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 240);
     final pressDuration =
-        disableAnimations ? Duration.zero : const Duration(milliseconds: 110);
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 160);
 
     final Widget paddedChild = Padding(
       padding: widget.padding,
@@ -181,57 +196,16 @@ class _GlowCardState extends State<GlowCard>
           )
         : paddedChild;
 
-    final Widget clippedContent = ClipRRect(
-      borderRadius: radius,
-      child: widget.showAmbientAsset
-          ? Stack(
-              fit: StackFit.passthrough,
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: 0.42,
-                      child: Image.asset(
-                        _ambientAssetPath,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: const Alignment(0.75, -0.75),
-                          radius: 1.35,
-                          colors: [
-                            effectiveGlowColor.withValues(alpha: 0.24),
-                            effectiveBackground.withValues(alpha: 0.15),
-                            Colors.transparent,
-                          ],
-                          stops: const [0.0, 0.55, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                interactiveChild,
-              ],
-            )
-          : interactiveChild,
-    );
-
     return AnimatedScale(
-      scale: _isPressed && !disableAnimations ? 0.985 : 1.0,
+      scale: _isPressed && !disableAnimations ? 0.98 : 1.0,
       duration: pressDuration,
-      curve: Curves.easeOutCubic,
+      curve: Curves.easeOutBack,
       child: AnimatedBuilder(
         animation: _pulseController,
-        builder: (context, cardChild) {
+        builder: (context, child) {
           final pulseT = !widget.enableGlowPulse || disableAnimations
               ? 0.0
-              : Curves.easeInOut.transform(_pulseController.value);
+              : Curves.easeInOutSine.transform(_pulseController.value);
           final effectiveGlowOpacity =
               widget.enableGlowPulse && !disableAnimations
                   ? (widget.glowOpacity * (0.7 + 0.55 * pulseT)).clamp(0.0, 1.0)
@@ -243,18 +217,99 @@ class _GlowCardState extends State<GlowCard>
                     color: effectiveGlowColor.withValues(
                       alpha: effectiveGlowOpacity,
                     ),
-                    blurRadius: 28,
+                    blurRadius: 30 + (8 * pulseT),
                     spreadRadius: -4,
-                    offset: const Offset(0, 10),
+                    offset: const Offset(0, 12),
+                  ),
+                  BoxShadow(
+                    color: tokens.cardShadow,
+                    blurRadius: 16,
+                    spreadRadius: -2,
+                    offset: const Offset(0, 6),
                   ),
                 ]
-              : const <BoxShadow>[];
+              : <BoxShadow>[
+                  BoxShadow(
+                    color: tokens.cardShadow,
+                    blurRadius: 14,
+                    spreadRadius: -2,
+                    offset: const Offset(0, 4),
+                  ),
+                ];
+
+          final Widget clippedContent = ClipRRect(
+            borderRadius: radius,
+            child: widget.showAmbientAsset || widget.showGlassSheen
+                ? Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      if (widget.showAmbientAsset)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: 0.44 + (0.12 * pulseT),
+                              child: Image.asset(
+                                _ambientAssetPath,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (widget.showAmbientAsset)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  center: Alignment(
+                                    0.78 - (0.14 * pulseT),
+                                    -0.78 + (0.12 * pulseT),
+                                  ),
+                                  radius: 1.35,
+                                  colors: [
+                                    effectiveGlowColor.withValues(
+                                      alpha: 0.24 + (0.10 * pulseT),
+                                    ),
+                                    effectiveBackground.withValues(alpha: 0.14),
+                                    Colors.transparent,
+                                  ],
+                                  stops: const [0.0, 0.52, 1.0],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (widget.showGlassSheen)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0.11),
+                                    Colors.white.withValues(alpha: 0.02),
+                                    Colors.transparent,
+                                  ],
+                                  stops: const [0.0, 0.35, 0.72],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      child!,
+                    ],
+                  )
+                : child!,
+          );
 
           return AnimatedContainer(
             duration: morphDuration,
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
-              color: effectiveBackground,
+              color: effectiveGradient == null ? effectiveBackground : null,
+              gradient: effectiveGradient,
               borderRadius: radius,
               border: widget.borderWidth > 0
                   ? Border.all(
@@ -264,10 +319,10 @@ class _GlowCardState extends State<GlowCard>
                   : null,
               boxShadow: shadows,
             ),
-            child: cardChild,
+            child: clippedContent,
           );
         },
-        child: clippedContent,
+        child: interactiveChild,
       ),
     );
   }
