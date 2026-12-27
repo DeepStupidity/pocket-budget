@@ -11,6 +11,33 @@ class MoneyFormatter {
   static final NumberFormat _wholeNumberFormat = NumberFormat.decimalPattern(
     'en_US',
   );
+  static final RegExp _iqdPattern = RegExp(r'^\d+$');
+  static final RegExp _usdPattern = RegExp(r'^\d+(?:\.\d{0,2})?$');
+  static final RegExp _nonZeroDigitPattern = RegExp(r'[1-9]');
+
+  static String _cleanInput(String rawInput, AppCurrency currency) {
+    var cleaned = rawInput.trim().replaceAll(',', '').replaceAll(' ', '');
+    if (cleaned.isEmpty) return '';
+
+    if (currency == AppCurrency.usd && cleaned.startsWith(r'$')) {
+      cleaned = cleaned.substring(1);
+    } else if (currency == AppCurrency.iqd &&
+        cleaned.toUpperCase().endsWith('IQD')) {
+      cleaned = cleaned.substring(0, cleaned.length - 3).trim();
+    }
+
+    return cleaned;
+  }
+
+  static bool _matchesCurrencyPattern(String cleaned, AppCurrency currency) {
+    if (cleaned.isEmpty) return false;
+    switch (currency) {
+      case AppCurrency.iqd:
+        return _iqdPattern.hasMatch(cleaned);
+      case AppCurrency.usd:
+        return _usdPattern.hasMatch(cleaned);
+    }
+  }
 
   /// Formats a stored whole-number amount, returning [maskedPlaceholder] when
   /// [hideMoney] is enabled.
@@ -58,44 +85,78 @@ class MoneyFormatter {
 
   /// Parses user-entered text into a positive whole-number amount in minor units.
   ///
-  /// Returns `null` if the input is empty, invalid, negative, zero, or has
-  /// invalid decimal places for the selected currency.
+  /// Returns `null` if the input is empty, invalid, negative, zero, overflows
+  /// 64-bit signed integers, or has invalid decimal places for the selected
+  /// currency.
   static int? parseToMinor(String rawInput, AppCurrency currency) {
-    var cleaned = rawInput.trim().replaceAll(',', '').replaceAll(' ', '');
-    if (cleaned.isEmpty) return null;
-
-    if (currency == AppCurrency.usd && cleaned.startsWith(r'$')) {
-      cleaned = cleaned.substring(1);
-    } else if (currency == AppCurrency.iqd &&
-        cleaned.toUpperCase().endsWith('IQD')) {
-      cleaned = cleaned.substring(0, cleaned.length - 3).trim();
-    }
-
-    if (cleaned.isEmpty) return null;
+    final cleaned = _cleanInput(rawInput, currency);
+    if (!_matchesCurrencyPattern(cleaned, currency)) return null;
 
     switch (currency) {
       case AppCurrency.iqd:
-        if (!RegExp(r'^\d+$').hasMatch(cleaned)) {
-          return null;
-        }
         final dinars = int.tryParse(cleaned);
         if (dinars == null || dinars <= 0) return null;
         return dinars;
 
       case AppCurrency.usd:
-        if (!RegExp(r'^\d+(?:\.\d{0,2})?$').hasMatch(cleaned)) {
-          return null;
-        }
         final parts = cleaned.split('.');
         final dollars = int.tryParse(parts[0]);
         if (dollars == null) return null;
         final centsPart = parts.length == 2 ? parts[1].padRight(2, '0') : '00';
         final cents = int.tryParse(centsPart);
         if (cents == null) return null;
+        if (dollars > (0x7FFFFFFFFFFFFFFF - cents) ~/ 100) return null;
         final totalCents = dollars * 100 + cents;
         if (totalCents <= 0) return null;
         return totalCents;
     }
+  }
+
+  /// Returns whether [amountMinor] is a positive amount within the per-expense
+  /// maximum for [currency].
+  static bool isWithinExpenseCap(int amountMinor, AppCurrency currency) =>
+      amountMinor > 0 && amountMinor <= currency.maxExpenseMinor;
+
+  /// User-facing validation error when an amount exceeds [AppCurrency.maxExpenseMinor].
+  static String maxExpenseError(AppCurrency currency) =>
+      'Maximum amount is ${format(currency.maxExpenseMinor, currency)}';
+
+  /// User-facing validation error when an amount is empty, zero, or malformed.
+  static String invalidExpenseError(AppCurrency currency) {
+    switch (currency) {
+      case AppCurrency.iqd:
+        return 'Enter a valid whole-dinar amount';
+      case AppCurrency.usd:
+        return 'Enter a valid amount (e.g. 12.50)';
+    }
+  }
+
+  /// Validates user-entered expense input against syntax and the per-expense
+  /// maximum cap for [currency].
+  static String? validateExpenseInput(String rawInput, AppCurrency currency) {
+    final cleaned = _cleanInput(rawInput, currency);
+    if (!_matchesCurrencyPattern(cleaned, currency)) {
+      return invalidExpenseError(currency);
+    }
+
+    final parsed = parseToMinor(rawInput, currency);
+    if (parsed == null) {
+      return _nonZeroDigitPattern.hasMatch(cleaned)
+          ? maxExpenseError(currency)
+          : invalidExpenseError(currency);
+    }
+    if (parsed > currency.maxExpenseMinor) {
+      return maxExpenseError(currency);
+    }
+    return null;
+  }
+
+  /// Parses [rawInput] into minor units iff [validateExpenseInput] succeeds.
+  static int? parseValidExpenseMinor(String rawInput, AppCurrency currency) {
+    if (validateExpenseInput(rawInput, currency) != null) {
+      return null;
+    }
+    return parseToMinor(rawInput, currency);
   }
 }
 

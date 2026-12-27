@@ -12,6 +12,7 @@ enum AppCurrency {
     symbol: 'IQD',
     decimalDigits: 0,
     exampleAmountMinor: 25000,
+    maxExpenseMinor: 1000000000,
   ),
   usd(
     code: 'USD',
@@ -19,6 +20,7 @@ enum AppCurrency {
     symbol: r'$',
     decimalDigits: 2,
     exampleAmountMinor: 1250,
+    maxExpenseMinor: 100000000,
   );
 
   const AppCurrency({
@@ -27,6 +29,7 @@ enum AppCurrency {
     required this.symbol,
     required this.decimalDigits,
     required this.exampleAmountMinor,
+    required this.maxExpenseMinor,
   });
 
   final String code;
@@ -34,6 +37,7 @@ enum AppCurrency {
   final String symbol;
   final int decimalDigits;
   final int exampleAmountMinor;
+  final int maxExpenseMinor;
 
   static AppCurrency? fromCode(String? code) {
     if (code == null) return null;

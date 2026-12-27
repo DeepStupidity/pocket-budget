@@ -15,6 +15,7 @@ import 'package:pocket_budget/widgets/animated_money_text.dart';
 import 'package:pocket_budget/widgets/brand_emblem.dart';
 import 'package:pocket_budget/widgets/floating_nav_bar.dart';
 import 'package:pocket_budget/widgets/glow_card.dart';
+import 'package:pocket_budget/widgets/month_switcher.dart';
 import 'package:pocket_budget/widgets/staggered_entrance.dart';
 
 import 'fakes/fake_expense_repository.dart';
@@ -339,25 +340,22 @@ void main() {
           );
 
           expect(find.byType(Hero), findsNothing);
-          final opacity = tester.widget<Opacity>(
-            find
-                .ancestor(
-                  of: find.text('Pocket Budget'),
-                  matching: find.byType(Opacity),
-                )
-                .first,
+          expect(find.byType(Opacity), findsNothing);
+          expect(
+            find.descendant(
+              of: find.byType(SafeArea),
+              matching: find.byType(FadeTransition),
+            ),
+            findsNothing,
           );
-          final transform = tester.widget<Transform>(
-            find
-                .ancestor(
-                  of: find.text('Pocket Budget'),
-                  matching: find.byType(Transform),
-                )
-                .first,
+          expect(
+            find.descendant(
+              of: find.byType(SafeArea),
+              matching: find.byType(ScaleTransition),
+            ),
+            findsNothing,
           );
-
-          expect(opacity.opacity, 1.0);
-          expect(transform.transform.getMaxScaleOnAxis(), 1.0);
+          expect(find.text('Pocket Budget'), findsOneWidget);
 
           await tester.pump();
           await tester.pumpAndSettle();
@@ -385,15 +383,22 @@ void main() {
           ),
         );
 
-        final opacity = tester.widget<Opacity>(
-          find
-              .ancestor(
-                of: find.text('Pocket Budget'),
-                matching: find.byType(Opacity),
-              )
-              .first,
+        expect(find.byType(Opacity), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(SafeArea),
+            matching: find.byType(FadeTransition),
+          ),
+          findsNothing,
         );
-        expect(opacity.opacity, 1.0);
+        expect(
+          find.descendant(
+            of: find.byType(SafeArea),
+            matching: find.byType(ScaleTransition),
+          ),
+          findsNothing,
+        );
+        expect(find.text('Pocket Budget'), findsOneWidget);
         expect(finishCount, 0);
 
         await tester.pump(splashDuration);
@@ -403,21 +408,25 @@ void main() {
     );
 
     testWidgets(
-      'GlowCard repeating pulse animates when enabled and stops cleanly when disableAnimations is true',
+      'GlowCard uses RepaintBoundary, static soft shadow without continuous ticker or Opacity, and cached ambient image',
       (tester) async {
-        Widget buildCard({required bool disableAnimations}) {
+        Widget buildCard({
+          required bool disableAnimations,
+          bool showAmbientAsset = false,
+        }) {
           return MaterialApp(
             theme: AppTheme.light,
             home: MediaQuery(
               data: MediaQueryData(disableAnimations: disableAnimations),
-              child: const Scaffold(
+              child: Scaffold(
                 body: Center(
                   child: GlowCard(
                     enableGlowPulse: true,
                     glowPulseCycles: null,
                     glowOpacity: 0.20,
-                    pulseDuration: Duration(milliseconds: 1200),
-                    child: SizedBox(width: 120, height: 48),
+                    pulseDuration: const Duration(milliseconds: 1200),
+                    showAmbientAsset: showAmbientAsset,
+                    child: const SizedBox(width: 120, height: 48),
                   ),
                 ),
               ),
@@ -426,23 +435,58 @@ void main() {
         }
 
         double readShadowAlpha() {
-          final container = tester.widget<AnimatedContainer>(
-            find.descendant(
-              of: find.byType(GlowCard),
-              matching: find.byType(AnimatedContainer),
-            ),
+          final box = tester.widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: find.byType(GlowCard),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
           );
-          final decoration = container.decoration! as BoxDecoration;
+          final decoration = box.decoration as BoxDecoration;
           return decoration.boxShadow!.first.color.a;
         }
 
-        await tester.pumpWidget(buildCard(disableAnimations: false));
+        await tester.pumpWidget(
+          buildCard(disableAnimations: false, showAmbientAsset: true),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(GlowCard),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(GlowCard),
+            matching: find.byType(AnimatedContainer),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(GlowCard),
+            matching: find.byType(AnimatedBuilder),
+          ),
+          findsNothing,
+        );
+        expect(find.byType(Opacity), findsNothing);
+
+        final ambientImage = tester.widget<Image>(
+          find.descendant(
+            of: find.byType(GlowCard),
+            matching: find.byType(Image),
+          ),
+        );
+        expect(ambientImage.image, isA<ResizeImage>());
+        expect((ambientImage.image as ResizeImage).width, 640);
+
         final initialAlpha = readShadowAlpha();
-        expect(initialAlpha, closeTo(0.14, 0.01));
+        expect(initialAlpha, closeTo(0.20, 0.01));
 
         await tester.pump(const Duration(milliseconds: 600));
-        final midPulseAlpha = readShadowAlpha();
-        expect(midPulseAlpha, greaterThan(initialAlpha));
+        expect(readShadowAlpha(), closeTo(initialAlpha, 0.001));
 
         await tester.pumpWidget(buildCard(disableAnimations: true));
         await tester.pumpAndSettle();
@@ -644,10 +688,10 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('THIS MONTH'), findsOneWidget);
-        expect(find.text('3 entries'), findsOneWidget);
+        expect(find.text('3 expenses'), findsOneWidget);
 
         final listScrollable = find.descendant(
-          of: find.byType(ListView),
+          of: find.byType(CustomScrollView),
           matching: find.byType(Scrollable),
         );
         for (final expectedAmount in <String>[
@@ -696,7 +740,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('THIS MONTH'), findsOneWidget);
-        expect(find.text('3 entries'), findsOneWidget);
+        expect(find.text('3 expenses'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text('1,500,000 IQD'),
           120,
@@ -1498,5 +1542,781 @@ void main() {
         expect(expenseController.currentMonthTotalMinor, 2125);
       },
     );
+  });
+
+  group('Phase 3: R1 performance & rendering checks', () {
+    testWidgets(
+      'HomeShell PageView drag updates FloatingNavBar without rebuilding HomeShell or HomeScreen',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(currency: AppCurrency.usd),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 2500,
+                category: ExpenseCategory.food,
+                date: fixedNow,
+                note: 'Lunch',
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final restingPillWidth =
+            tester.getSize(find.byKey(const Key('floating_nav_pill'))).width;
+
+        final rebuiltLogs = <String>[];
+        final originalDebugPrint = debugPrint;
+        debugPrint = (String? message, {int? wrapWidth}) {
+          if (message != null) {
+            rebuiltLogs.add(message);
+          }
+        };
+        debugPrintRebuildDirtyWidgets = true;
+        addTearDown(() {
+          debugPrintRebuildDirtyWidgets = false;
+          debugPrint = originalDebugPrint;
+        });
+
+        await tester.timedDragFrom(
+          tester.getCenter(find.byType(GlowCard)),
+          const Offset(-200, 0),
+          const Duration(milliseconds: 200),
+          frequency: 30,
+        );
+        final pageView = tester.widget<PageView>(
+          find.byKey(const Key('home_shell_page_view')),
+        );
+        expect(pageView.controller!.page, greaterThan(0.05));
+
+        debugPrintRebuildDirtyWidgets = false;
+
+        final midPillWidth =
+            tester.getSize(find.byKey(const Key('floating_nav_pill'))).width;
+        expect(midPillWidth, greaterThan(restingPillWidth));
+
+        expect(
+          rebuiltLogs.any((line) => line.contains('ValueListenableBuilder<double>')),
+          isTrue,
+        );
+        expect(
+          rebuiltLogs.any((line) => line.contains('HomeShell(')),
+          isFalse,
+        );
+        expect(
+          rebuiltLogs.any((line) => line.contains('HomeScreen(')),
+          isFalse,
+        );
+
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'BrandEmblem decodes with DPR-clamped cacheWidth/cacheHeight <= 384 and StaggeredEntrance never renders Opacity',
+      (tester) async {
+        for (final ({double size, double dpr, int expectedPx}) variant in [
+          (size: 40.0, dpr: 2.0, expectedPx: 96),
+          (size: 108.0, dpr: 3.0, expectedPx: 324),
+          (size: 200.0, dpr: 3.0, expectedPx: 384),
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: MediaQuery(
+                data: MediaQueryData(devicePixelRatio: variant.dpr),
+                child: Scaffold(
+                  body: Center(
+                    child: BrandEmblem(
+                      size: variant.size,
+                      enableHero: false,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          final image = tester.widget<Image>(
+            find.descendant(
+              of: find.byType(BrandEmblem),
+              matching: find.byType(Image),
+            ),
+          );
+          expect(image.image, isA<ResizeImage>());
+          final resized = image.image as ResizeImage;
+          expect(resized.width, variant.expectedPx);
+          expect(resized.height, variant.expectedPx);
+          expect(resized.width, lessThanOrEqualTo(384));
+        }
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const MediaQuery(
+              data: MediaQueryData(disableAnimations: false),
+              child: Scaffold(
+                body: StaggeredEntrance(
+                  index: 1,
+                  stepDelay: Duration(milliseconds: 50),
+                  child: Text('Animated Card'),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(Opacity), findsNothing);
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(find.byType(Opacity), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.byType(Opacity), findsNothing);
+        expect(find.text('Animated Card'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Phase 3: MonthSwitcher, HomeScreen, and cross-month saves', () {
+    testWidgets(
+      'MonthSwitcher disables next on current month, handles directional transitions, and snaps when disableAnimations is true',
+      (tester) async {
+        var currentMonth = DateTime(2026, 4);
+        var prevCalls = 0;
+        var nextCalls = 0;
+
+        Widget buildSwitcher({
+          required DateTime month,
+          required bool canGoNext,
+          bool disableAnimations = false,
+        }) {
+          return MaterialApp(
+            theme: AppTheme.light,
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: disableAnimations),
+              child: Scaffold(
+                body: Center(
+                  child: MonthSwitcher(
+                    selectedMonth: month,
+                    canGoNext: canGoNext,
+                    onPrevious: () => prevCalls++,
+                    onNext: () => nextCalls++,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(
+          buildSwitcher(month: currentMonth, canGoNext: false),
+        );
+        expect(find.text('April 2026'), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('month_next_button')))
+              .onPressed,
+          isNull,
+        );
+
+        await tester.tap(find.byKey(const Key('month_prev_button')));
+        await tester.pump();
+        expect(prevCalls, 1);
+
+        // Animate backward to March 2026.
+        currentMonth = DateTime(2026, 3);
+        await tester.pumpWidget(
+          buildSwitcher(month: currentMonth, canGoNext: true),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(SlideTransition), findsWidgets);
+        await tester.pumpAndSettle();
+        expect(find.text('March 2026'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('month_next_button')));
+        await tester.pump();
+        expect(nextCalls, 1);
+
+        // With disableAnimations: true, month label snaps immediately without SlideTransition.
+        await tester.pumpWidget(
+          buildSwitcher(
+            month: DateTime(2026, 3),
+            canGoNext: true,
+            disableAnimations: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          buildSwitcher(
+            month: DateTime(2026, 4),
+            canGoNext: false,
+            disableAnimations: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(MonthSwitcher),
+            matching: find.byType(SlideTransition),
+          ),
+          findsNothing,
+        );
+        expect(find.text('April 2026'), findsOneWidget);
+        expect(find.text('March 2026'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'HomeScreen updates Hero total, expense count pill, section header, and empty state per selected month',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(currency: AppCurrency.usd),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 1500,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 3, 10),
+                note: 'March lunch',
+              ),
+              Expense(
+                id: 2,
+                amountMinor: 2000,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 3, 20),
+                note: 'March internet',
+              ),
+              Expense(
+                id: 3,
+                amountMinor: 1200,
+                category: ExpenseCategory.transport,
+                date: DateTime(2026, 2, 14),
+                note: 'February taxi',
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Current month (April 2026): empty state & disabled next button.
+        expect(find.text('April 2026'), findsOneWidget);
+        expect(find.text(r'$0.00'), findsOneWidget);
+        expect(find.text('0 expenses'), findsOneWidget);
+        expect(find.text('No expenses this month'), findsOneWidget);
+        expect(
+          find.byKey(const Key('empty_add_expense_button')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('month_next_button')))
+              .onPressed,
+          isNull,
+        );
+
+        // Previous -> March 2026 (2 expenses).
+        await tester.tap(find.byKey(const Key('month_prev_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('March 2026'), findsOneWidget);
+        expect(find.text(r'$35.00'), findsOneWidget);
+        expect(find.text('2 expenses'), findsOneWidget);
+        expect(find.text('MARCH 2026'), findsOneWidget);
+        expect(find.text('THIS MONTH'), findsNothing);
+        expect(find.text('March internet'), findsOneWidget);
+        expect(find.text('March lunch'), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('month_next_button')))
+              .onPressed,
+          isNotNull,
+        );
+
+        // Previous -> February 2026 (singular '1 expense').
+        await tester.tap(find.byKey(const Key('month_prev_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('February 2026'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(GlowCard),
+            matching: find.text(r'$12.00'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(r'$12.00'), findsNWidgets(2));
+        expect(find.text('1 expense'), findsOneWidget);
+        expect(find.text('FEBRUARY 2026'), findsOneWidget);
+        expect(find.text('February taxi'), findsOneWidget);
+
+        // Previous -> January 2026 (past-month empty state & CTA).
+        await tester.tap(find.byKey(const Key('month_prev_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('January 2026'), findsOneWidget);
+        expect(find.text(r'$0.00'), findsOneWidget);
+        expect(find.text('0 expenses'), findsOneWidget);
+        expect(find.text('No expenses in January 2026'), findsOneWidget);
+        expect(
+          find.byKey(const Key('empty_add_expense_button')),
+          findsOneWidget,
+        );
+
+        // Navigate forward back to April 2026.
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(find.byKey(const Key('month_next_button')));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('April 2026'), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('month_next_button')))
+              .onPressed,
+          isNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'HomeScreen month switching snaps cleanly when disableAnimations is true',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(currency: AppCurrency.iqd),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 25000,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 3, 12),
+                note: 'March dinner',
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: HomeShell(
+                settingsController: settingsController,
+                expenseController: expenseController,
+                clock: () => fixedNow,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('April 2026'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('month_prev_button')));
+        await tester.pump();
+
+        expect(find.text('March 2026'), findsOneWidget);
+        expect(find.text('25,000 IQD'), findsNWidgets(2));
+        expect(find.text('1 expense'), findsOneWidget);
+        expect(find.text('March dinner'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'cross-month save shows Saved to <Month Year> with View action and never leaks money when hideMoney is true',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(
+              currency: AppCurrency.usd,
+              hideMoney: true,
+            ),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('add_expense_fab')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('expense_amount_field')),
+          '42.50',
+        );
+        await tester.tap(find.byKey(const Key('expense_date_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Previous month'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('10'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('expense_save_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Saved to March 2026'), findsOneWidget);
+        expect(find.text('View'), findsOneWidget);
+        expect(find.textContaining('42.50'), findsNothing);
+        expect(find.textContaining(r'$'), findsNothing);
+
+        await tester.tap(find.text('View'));
+        await tester.pumpAndSettle();
+
+        expect(expenseController.selectedMonth, DateTime(2026, 3));
+        expect(find.text('March 2026'), findsOneWidget);
+        expect(find.text('1 expense'), findsOneWidget);
+        expect(find.text(MoneyFormatter.maskedPlaceholder), findsNWidgets(2));
+        expect(find.textContaining(r'$'), findsNothing);
+      },
+    );
+  });
+
+  group('Phase 3: R2 expense cap, large totals overflow, and bottom scroll clearance', () {
+    testWidgets(
+      'ExpenseFormContent enforces per-expense maximum cap for IQD and USD with exact error messages',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+
+        for (final ({
+          AppCurrency currency,
+          String overCapInput,
+          String expectedError,
+          String maxValidInput,
+          int expectedMinor,
+        }) variant in [
+          (
+            currency: AppCurrency.iqd,
+            overCapInput: '1000000001',
+            expectedError: 'Maximum amount is 1,000,000,000 IQD',
+            maxValidInput: '1000000000',
+            expectedMinor: 1000000000,
+          ),
+          (
+            currency: AppCurrency.usd,
+            overCapInput: '1000000.01',
+            expectedError: r'Maximum amount is $1,000,000.00',
+            maxValidInput: '1000000.00',
+            expectedMinor: 100000000,
+          ),
+        ]) {
+          final expenseController = ExpenseController(
+            repository: FakeExpenseRepository(),
+            now: () => fixedNow,
+          );
+          await expenseController.load();
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ExpenseFormContent(
+                    currency: variant.currency,
+                    expenseController: expenseController,
+                    currentDate: fixedNow,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.enterText(
+            find.byKey(const Key('expense_amount_field')),
+            variant.overCapInput,
+          );
+          await tester.tap(find.byKey(const Key('expense_save_button')));
+          await tester.pumpAndSettle();
+
+          expect(find.text(variant.expectedError), findsOneWidget);
+          expect(expenseController.expenses, isEmpty);
+
+          await tester.enterText(
+            find.byKey(const Key('expense_amount_field')),
+            variant.maxValidInput,
+          );
+          await tester.tap(find.byKey(const Key('expense_save_button')));
+          await tester.pumpAndSettle();
+
+          expect(find.text(variant.expectedError), findsNothing);
+          expect(expenseController.expenses.single.amountMinor, variant.expectedMinor);
+        }
+      },
+    );
+
+    for (final ({Size size, double textScale}) viewport in [
+      (size: const Size(320, 480), textScale: 1.3),
+      (size: const Size(390, 844), textScale: 1.0),
+      (size: const Size(840, 1024), textScale: 1.0),
+      (size: const Size(1024, 768), textScale: 1.0),
+    ]) {
+      testWidgets(
+        'multi-billion IQD and multi-million USD totals render without RenderFlex overflow on ${viewport.size.width.toInt()}x${viewport.size.height.toInt()} (${viewport.textScale}x)',
+        (tester) async {
+          tester.view.physicalSize = viewport.size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          final fixedNow = DateTime(2026, 4, 15, 12, 0);
+
+          for (final ({
+            AppCurrency currency,
+            int maxChunkMinor,
+            int remainderMinor,
+            String expectedTotal,
+            String expectedTileAmount,
+            String expectedDeletedSnackBar,
+          }) variant in [
+            (
+              currency: AppCurrency.iqd,
+              maxChunkMinor: 1000000000,
+              remainderMinor: 345678900,
+              expectedTotal: '12,345,678,900 IQD',
+              expectedTileAmount: '1,000,000,000 IQD',
+              expectedDeletedSnackBar: 'Deleted Shopping (1,000,000,000 IQD)',
+            ),
+            (
+              currency: AppCurrency.usd,
+              maxChunkMinor: 100000000,
+              remainderMinor: 34567890,
+              expectedTotal: r'$12,345,678.90',
+              expectedTileAmount: r'$1,000,000.00',
+              expectedDeletedSnackBar: r'Deleted Shopping ($1,000,000.00)',
+            ),
+          ]) {
+            final initialExpenses = <Expense>[
+              for (var i = 1; i <= 12; i++)
+                Expense(
+                  id: i,
+                  amountMinor: variant.maxChunkMinor,
+                  category: ExpenseCategory.shopping,
+                  date: DateTime(2026, 4, 15, 12, i),
+                  note: 'Large milestone expense #$i with extended description',
+                ),
+              Expense(
+                id: 13,
+                amountMinor: variant.remainderMinor,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 4, 15, 11, 0),
+                note: 'Remainder large expense',
+              ),
+            ];
+
+            final settingsController = SettingsController(
+              repository: FakeSettingsRepository(
+                initial: AppSettings(currency: variant.currency),
+              ),
+            );
+            await settingsController.load();
+
+            final expenseController = ExpenseController(
+              repository: FakeExpenseRepository(
+                initialExpenses: initialExpenses,
+              ),
+              now: () => fixedNow,
+            );
+            await expenseController.load();
+
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: AppTheme.light,
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: viewport.size,
+                    textScaler: TextScaler.linear(viewport.textScale),
+                  ),
+                  child: HomeShell(
+                    key: ValueKey<String>(
+                      '${variant.currency.code}_${viewport.size.width}',
+                    ),
+                    settingsController: settingsController,
+                    expenseController: expenseController,
+                    clock: () => fixedNow,
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            expect(find.text(variant.expectedTotal), findsOneWidget);
+            expect(find.text('13 expenses'), findsOneWidget);
+            expect(find.text(variant.expectedTileAmount), findsWidgets);
+
+            // Swipe-delete top max-cap tile and confirm snackbar renders without overflow.
+            await tester.drag(
+              find.byKey(const Key('dismiss_expense_12')),
+              const Offset(-500, 0),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            expect(find.text(variant.expectedDeletedSnackBar), findsOneWidget);
+            expect(find.text('Undo'), findsOneWidget);
+          }
+        },
+      );
+    }
+
+    for (final double bottomInset in [0.0, 34.0]) {
+      testWidgets(
+        'HomeScreen bottom scroll clearance keeps last expense above add_expense_fab and tappable (bottomInset: $bottomInset)',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 480);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          final fixedNow = DateTime(2026, 4, 15, 12, 0);
+          final settingsController = SettingsController(
+            repository: FakeSettingsRepository(
+              initial: const AppSettings(currency: AppCurrency.usd),
+            ),
+          );
+          await settingsController.load();
+
+          final expenses = <Expense>[
+            for (var i = 1; i <= 12; i++)
+              Expense(
+                id: i,
+                amountMinor: 1000 * i,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 4, 1, 8, i),
+                note: 'Entry $i',
+              ),
+          ];
+          final expenseController = ExpenseController(
+            repository: FakeExpenseRepository(initialExpenses: expenses),
+            now: () => fixedNow,
+          );
+          await expenseController.load();
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: Builder(
+                builder: (context) {
+                  return MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      padding: EdgeInsets.only(bottom: bottomInset),
+                      viewPadding: EdgeInsets.only(bottom: bottomInset),
+                    ),
+                    child: HomeShell(
+                      settingsController: settingsController,
+                      expenseController: expenseController,
+                      clock: () => fixedNow,
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final scrollableFinder = find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          );
+          final scrollableState = tester.state<ScrollableState>(scrollableFinder);
+          scrollableState.position.jumpTo(
+            scrollableState.position.maxScrollExtent,
+          );
+          await tester.pumpAndSettle();
+
+          // Entry 1 is oldest, so it is the final ExpenseTile in newest-first order.
+          final lastTileFinder = find.byKey(const Key('expense_item_1'));
+          expect(lastTileFinder, findsOneWidget);
+
+          final lastRect = tester.getRect(lastTileFinder);
+          final fabRect = tester.getRect(
+            find.byKey(const Key('add_expense_fab')),
+          );
+          expect(lastRect.bottom, lessThanOrEqualTo(fabRect.top));
+
+          // Tapping the last tile directly opens its edit form.
+          await tester.tap(lastTileFinder);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const Key('expense_form_content')), findsOneWidget);
+          expect(find.text('Edit Expense'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('expense_form_content')),
+              matching: find.text('Entry 1'),
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    }
   });
 }

@@ -9,6 +9,14 @@ void main() {
       expect(MoneyFormatter.format(25000, AppCurrency.iqd), '25,000 IQD');
       expect(MoneyFormatter.format(1500000, AppCurrency.iqd), '1,500,000 IQD');
       expect(MoneyFormatter.format(-5000, AppCurrency.iqd), '-5,000 IQD');
+      expect(
+        MoneyFormatter.format(5000000000, AppCurrency.iqd),
+        '5,000,000,000 IQD',
+      );
+      expect(
+        MoneyFormatter.format(12345678900, AppCurrency.iqd),
+        '12,345,678,900 IQD',
+      );
     });
 
     test('formats USD from integer cents without floating-point rounding', () {
@@ -17,6 +25,11 @@ void main() {
       expect(MoneyFormatter.format(1250, AppCurrency.usd), r'$12.50');
       expect(MoneyFormatter.format(123456, AppCurrency.usd), r'$1,234.56');
       expect(MoneyFormatter.format(-99, AppCurrency.usd), r'-$0.99');
+      expect(MoneyFormatter.format(500000000, AppCurrency.usd), r'$5,000,000.00');
+      expect(
+        MoneyFormatter.format(1234567890, AppCurrency.usd),
+        r'$12,345,678.90',
+      );
     });
   });
 
@@ -116,6 +129,202 @@ void main() {
       final date = DateTime(2026, 4, 9);
       expect(DateFormatter.shortDate(date), 'Apr 9, 2026');
       expect(DateFormatter.monthYear(date), 'April 2026');
+    });
+  });
+
+  group('Per-expense cap, validation, and overflow handling', () {
+    test('AppCurrency defines exact per-expense maximum minor units', () {
+      expect(AppCurrency.iqd.maxExpenseMinor, 1000000000);
+      expect(AppCurrency.usd.maxExpenseMinor, 100000000);
+    });
+
+    test('isWithinExpenseCap enforces (0, maxExpenseMinor] bounds', () {
+      expect(MoneyFormatter.isWithinExpenseCap(0, AppCurrency.iqd), isFalse);
+      expect(MoneyFormatter.isWithinExpenseCap(-1, AppCurrency.iqd), isFalse);
+      expect(MoneyFormatter.isWithinExpenseCap(1, AppCurrency.iqd), isTrue);
+      expect(
+        MoneyFormatter.isWithinExpenseCap(1000000000, AppCurrency.iqd),
+        isTrue,
+      );
+      expect(
+        MoneyFormatter.isWithinExpenseCap(1000000001, AppCurrency.iqd),
+        isFalse,
+      );
+
+      expect(MoneyFormatter.isWithinExpenseCap(0, AppCurrency.usd), isFalse);
+      expect(MoneyFormatter.isWithinExpenseCap(-1, AppCurrency.usd), isFalse);
+      expect(MoneyFormatter.isWithinExpenseCap(1, AppCurrency.usd), isTrue);
+      expect(
+        MoneyFormatter.isWithinExpenseCap(100000000, AppCurrency.usd),
+        isTrue,
+      );
+      expect(
+        MoneyFormatter.isWithinExpenseCap(100000001, AppCurrency.usd),
+        isFalse,
+      );
+    });
+
+    test('maxExpenseError formats exact user-facing cap messages', () {
+      expect(
+        MoneyFormatter.maxExpenseError(AppCurrency.iqd),
+        'Maximum amount is 1,000,000,000 IQD',
+      );
+      expect(
+        MoneyFormatter.maxExpenseError(AppCurrency.usd),
+        r'Maximum amount is $1,000,000.00',
+      );
+    });
+
+    test('validateExpenseInput and parseValidExpenseMinor enforce IQD cap boundaries', () {
+      const validCases = <(String, int)>[
+        ('1', 1),
+        ('1000000000', 1000000000),
+        ('1,000,000,000', 1000000000),
+        ('1,000,000,000 IQD', 1000000000),
+      ];
+      for (final (input, expectedMinor) in validCases) {
+        expect(
+          MoneyFormatter.validateExpenseInput(input, AppCurrency.iqd),
+          isNull,
+          reason: 'Expected valid IQD input "$input"',
+        );
+        expect(
+          MoneyFormatter.parseValidExpenseMinor(input, AppCurrency.iqd),
+          expectedMinor,
+        );
+      }
+
+      const overCapCases = <String>[
+        '1000000001',
+        '1,000,000,001',
+        '1,000,000,001 IQD',
+        '999999999999999999999',
+      ];
+      for (final input in overCapCases) {
+        expect(
+          MoneyFormatter.validateExpenseInput(input, AppCurrency.iqd),
+          'Maximum amount is 1,000,000,000 IQD',
+          reason: 'Expected max error for IQD input "$input"',
+        );
+        expect(
+          MoneyFormatter.parseValidExpenseMinor(input, AppCurrency.iqd),
+          isNull,
+        );
+      }
+    });
+
+    test('validateExpenseInput and parseValidExpenseMinor enforce USD cap boundaries', () {
+      const validCases = <(String, int)>[
+        ('0.01', 1),
+        ('1000000', 100000000),
+        ('1000000.00', 100000000),
+        (r'$1,000,000.00', 100000000),
+      ];
+      for (final (input, expectedMinor) in validCases) {
+        expect(
+          MoneyFormatter.validateExpenseInput(input, AppCurrency.usd),
+          isNull,
+          reason: 'Expected valid USD input "$input"',
+        );
+        expect(
+          MoneyFormatter.parseValidExpenseMinor(input, AppCurrency.usd),
+          expectedMinor,
+        );
+      }
+
+      const overCapCases = <String>[
+        '1000000.01',
+        r'$1,000,000.01',
+        '92233720368547758.08',
+        '99999999999999999.00',
+        '999999999999999999999',
+      ];
+      for (final input in overCapCases) {
+        expect(
+          MoneyFormatter.validateExpenseInput(input, AppCurrency.usd),
+          r'Maximum amount is $1,000,000.00',
+          reason: 'Expected max error for USD input "$input"',
+        );
+        expect(
+          MoneyFormatter.parseValidExpenseMinor(input, AppCurrency.usd),
+          isNull,
+        );
+      }
+    });
+
+    test('validateExpenseInput rejects empty, zero, and malformed inputs', () {
+      const invalidIqd = <String>[
+        '',
+        '   ',
+        '0',
+        '000000000000000000000',
+        '-500',
+        '10.5',
+        'abc',
+        'IQD',
+      ];
+      for (final input in invalidIqd) {
+        expect(
+          MoneyFormatter.validateExpenseInput(input, AppCurrency.iqd),
+          MoneyFormatter.invalidExpenseError(AppCurrency.iqd),
+          reason: 'Expected invalid IQD error for "$input"',
+        );
+        expect(
+          MoneyFormatter.parseValidExpenseMinor(input, AppCurrency.iqd),
+          isNull,
+        );
+      }
+
+      const invalidUsd = <String>[
+        '',
+        '   ',
+        '0',
+        '0.00',
+        '00000000000000000.00',
+        '-1.00',
+        '12.345',
+        '.50',
+        'abc',
+        r'$',
+      ];
+      for (final input in invalidUsd) {
+        expect(
+          MoneyFormatter.validateExpenseInput(input, AppCurrency.usd),
+          MoneyFormatter.invalidExpenseError(AppCurrency.usd),
+          reason: 'Expected invalid USD error for "$input"',
+        );
+        expect(
+          MoneyFormatter.parseValidExpenseMinor(input, AppCurrency.usd),
+          isNull,
+        );
+      }
+    });
+
+    test('parseToMinor guards 64-bit overflow while preserving large valid values', () {
+      expect(
+        MoneyFormatter.parseToMinor('12,345,678,900', AppCurrency.iqd),
+        12345678900,
+      );
+      expect(
+        MoneyFormatter.parseToMinor(r'$12,345,678.90', AppCurrency.usd),
+        1234567890,
+      );
+      expect(
+        MoneyFormatter.parseToMinor('999999999999999999999', AppCurrency.iqd),
+        isNull,
+      );
+      expect(
+        MoneyFormatter.parseToMinor('99999999999999999.00', AppCurrency.usd),
+        isNull,
+      );
+      expect(
+        MoneyFormatter.parseToMinor('92233720368547758.08', AppCurrency.usd),
+        isNull,
+      );
+      expect(
+        MoneyFormatter.parseToMinor('999999999999999999999', AppCurrency.usd),
+        isNull,
+      );
     });
   });
 }

@@ -8,20 +8,80 @@ import '../models/expense_category.dart';
 class ExpenseController extends ChangeNotifier {
   ExpenseController({
     required this._repository,
+    DateTime Function()? now,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _now = now ?? clock ?? DateTime.now {
+    _selectedMonth = _normalizeMonth(_now());
+  }
 
   final ExpenseRepository _repository;
-  final DateTime Function() _clock;
+  final DateTime Function() _now;
   final List<Expense> _expenses = <Expense>[];
+  late DateTime _selectedMonth;
   bool _isLoaded = false;
+
+  static DateTime _normalizeMonth(DateTime date) =>
+      DateTime(date.year, date.month);
+
+  static bool _isSameMonth(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month;
+
+  static bool _isAfterMonth(DateTime a, DateTime b) =>
+      a.year > b.year || (a.year == b.year && a.month > b.month);
+
+  static bool _isBeforeMonth(DateTime a, DateTime b) =>
+      a.year < b.year || (a.year == b.year && a.month < b.month);
+
+  DateTime get _currentMonth => _normalizeMonth(_now());
 
   bool get isLoaded => _isLoaded;
 
   List<Expense> get expenses => List<Expense>.unmodifiable(_expenses);
 
+  DateTime get selectedMonth => _selectedMonth;
+
+  bool get isSelectedMonthCurrent =>
+      _isSameMonth(_selectedMonth, _currentMonth);
+
+  bool get canGoNextMonth => _isBeforeMonth(_selectedMonth, _currentMonth);
+
+  List<Expense> get selectedMonthExpenses {
+    return List<Expense>.unmodifiable(
+      _expenses.where(
+        (expense) =>
+            expense.date.year == _selectedMonth.year &&
+            expense.date.month == _selectedMonth.month,
+      ),
+    );
+  }
+
+  int get selectedMonthTotalMinor =>
+      selectedMonthExpenses.fold<int>(0, (sum, e) => sum + e.amountMinor);
+
+  int get selectedMonthCount => selectedMonthExpenses.length;
+
+  void selectMonth(DateTime month) {
+    final normalized = _normalizeMonth(month);
+    final current = _currentMonth;
+    final clamped = _isAfterMonth(normalized, current) ? current : normalized;
+    if (_isSameMonth(clamped, _selectedMonth)) {
+      return;
+    }
+    _selectedMonth = clamped;
+    notifyListeners();
+  }
+
+  void goToPreviousMonth() {
+    selectMonth(DateTime(_selectedMonth.year, _selectedMonth.month - 1));
+  }
+
+  void goToNextMonth() {
+    if (!canGoNextMonth) return;
+    selectMonth(DateTime(_selectedMonth.year, _selectedMonth.month + 1));
+  }
+
   List<Expense> get currentMonthExpenses {
-    final now = _clock();
+    final now = _now();
     return List<Expense>.unmodifiable(
       _expenses.where(
         (expense) =>

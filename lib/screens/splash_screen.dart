@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/brand_emblem.dart';
 
 /// Welcoming branded launch screen displaying the Pocket Budget emblem with
-/// a gentle breathing emerald glow before flying the emblem into the app header.
+/// a gentle emerald glow before flying the emblem into the app header.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
@@ -26,11 +26,13 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   static const String _ambientAssetPath = 'assets/images/ambient_glow.jpg';
+  static const double _staticGlowOpacity = 0.28;
 
   AnimationController? _controller;
+  CurvedAnimation? _scaleCurve;
+  CurvedAnimation? _fadeCurve;
   Animation<double>? _scaleAnimation;
   Animation<double>? _fadeAnimation;
-  Animation<double>? _glowAnimation;
   Timer? _timer;
   bool _initialized = false;
   bool _disableAnimations = false;
@@ -99,39 +101,24 @@ class _SplashScreenState extends State<SplashScreen>
       return;
     }
 
-    // Case C: Animations enabled — single finite controller driving visuals & completion.
+    // Case C: Animations enabled — single finite controller driving transitions & completion.
     final controller = AnimationController(
       vsync: this,
       duration: widget.duration,
     );
     _controller = controller;
 
-    _scaleAnimation = Tween<double>(begin: 0.90, end: 1.0).animate(
-      CurvedAnimation(
-        parent: controller,
-        curve: const Interval(0.0, 0.42, curve: Curves.easeOutBack),
-      ),
+    _scaleCurve = CurvedAnimation(
+      parent: controller,
+      curve: const Interval(0.0, 0.42, curve: Curves.easeOutBack),
     );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: controller,
-        curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
-      ),
+    _fadeCurve = CurvedAnimation(
+      parent: controller,
+      curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
     );
-    _glowAnimation = TweenSequence<double>([
-      TweenSequenceItem<double>(
-        tween: Tween<double>(begin: 0.18, end: 0.44).chain(
-          CurveTween(curve: Curves.easeInOutSine),
-        ),
-        weight: 50,
-      ),
-      TweenSequenceItem<double>(
-        tween: Tween<double>(begin: 0.44, end: 0.28).chain(
-          CurveTween(curve: Curves.easeInOutSine),
-        ),
-        weight: 50,
-      ),
-    ]).animate(controller);
+
+    _scaleAnimation = Tween<double>(begin: 0.90, end: 1.0).animate(_scaleCurve!);
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(_fadeCurve!);
 
     controller.addStatusListener(_handleControllerStatus);
     controller.forward();
@@ -146,6 +133,8 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _timer?.cancel();
+    _scaleCurve?.dispose();
+    _fadeCurve?.dispose();
     _controller?.removeStatusListener(_handleControllerStatus);
     _controller?.dispose();
     super.dispose();
@@ -161,114 +150,99 @@ class _SplashScreenState extends State<SplashScreen>
     final settled =
         disableAnimations || widget.skipDelay || widget.duration <= Duration.zero;
 
-    Widget buildContent({
-      required double scale,
-      required double opacity,
-      required double glowOpacity,
-    }) {
-      return Scaffold(
-        backgroundColor: tokens.heroBackground,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(gradient: tokens.heroGradient),
-            ),
-            IgnorePointer(
-              child: Opacity(
-                opacity: 0.34,
-                child: Image.asset(
-                  _ambientAssetPath,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.0, -0.14),
-                    radius: 0.95,
-                    colors: [
-                      tokens.glowAccent.withValues(alpha: glowOpacity * 0.62),
-                      tokens.heroBackground.withValues(alpha: 0.58),
-                      tokens.heroBackground,
-                    ],
-                    stops: const [0.0, 0.55, 1.0],
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Transform.scale(
-                        scale: scale,
-                        child: Opacity(
-                          opacity: opacity.clamp(0.0, 1.0),
-                          child: BrandEmblem(
-                            size: 108,
-                            glowOpacity: glowOpacity,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      Opacity(
-                        opacity: opacity.clamp(0.0, 1.0),
-                        child: Transform.scale(
-                          scale: scale,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Pocket Budget',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  color: tokens.heroForeground,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.7,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Private • Offline • Simple',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: tokens.heroMuted,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+    final Widget titleBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Pocket Budget',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: tokens.heroForeground,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+          ),
         ),
-      );
-    }
+        const SizedBox(height: 8),
+        Text(
+          'Private • Offline • Simple',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: tokens.heroMuted,
+            letterSpacing: 0.4,
+          ),
+        ),
+      ],
+    );
 
-    if (settled || _controller == null) {
-      return buildContent(scale: 1.0, opacity: 1.0, glowOpacity: 0.24);
-    }
+    const Widget emblem = BrandEmblem(
+      size: 108,
+      glowOpacity: _staticGlowOpacity,
+    );
 
-    return AnimatedBuilder(
-      animation: _controller!,
-      builder: (context, _) {
-        return buildContent(
-          scale: _scaleAnimation?.value ?? 1.0,
-          opacity: _fadeAnimation?.value ?? 1.0,
-          glowOpacity: _glowAnimation?.value ?? 0.24,
-        );
-      },
+    final Widget foregroundContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        emblem,
+        const SizedBox(height: 28),
+        titleBlock,
+      ],
+    );
+
+    final Widget animatedForeground = settled || _controller == null
+        ? foregroundContent
+        : FadeTransition(
+            opacity: _fadeAnimation!,
+            child: ScaleTransition(
+              scale: _scaleAnimation!,
+              child: foregroundContent,
+            ),
+          );
+
+    return Scaffold(
+      backgroundColor: tokens.heroBackground,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(gradient: tokens.heroGradient),
+          ),
+          IgnorePointer(
+            child: Image.asset(
+              _ambientAssetPath,
+              fit: BoxFit.cover,
+              cacheWidth: 720,
+              opacity: const AlwaysStoppedAnimation<double>(0.34),
+              filterQuality: FilterQuality.low,
+            ),
+          ),
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.0, -0.14),
+                  radius: 0.95,
+                  colors: [
+                    tokens.glowAccent.withValues(
+                      alpha: _staticGlowOpacity * 0.62,
+                    ),
+                    tokens.heroBackground.withValues(alpha: 0.58),
+                    tokens.heroBackground,
+                  ],
+                  stops: const [0.0, 0.55, 1.0],
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: animatedForeground,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

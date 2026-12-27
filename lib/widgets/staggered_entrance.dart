@@ -29,8 +29,10 @@ class StaggeredEntrance extends StatefulWidget {
 class _StaggeredEntranceState extends State<StaggeredEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _opacity;
-  late final Animation<double> _slide;
+  late final CurvedAnimation _opacityCurve;
+  late final CurvedAnimation _slideCurve;
+  late final CurvedAnimation _scaleCurve;
+  late Animation<Offset> _slide;
   late final Animation<double> _scale;
   Timer? _delayTimer;
   bool _initialized = false;
@@ -43,20 +45,41 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
       vsync: this,
       duration: widget.duration,
     );
-    _opacity = CurvedAnimation(
+    _opacityCurve = CurvedAnimation(
       parent: _controller,
       curve: const Interval(0.0, 0.85, curve: Curves.easeOut),
     );
-    _slide = CurvedAnimation(
+    _slideCurve = CurvedAnimation(
       parent: _controller,
       curve: Curves.easeOutBack,
     );
-    _scale = Tween<double>(begin: 0.965, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutCubic,
-      ),
+    _scaleCurve = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
     );
+    _slide = _buildSlideAnimation();
+    _scale = Tween<double>(begin: 0.965, end: 1.0).animate(_scaleCurve);
+  }
+
+  Animation<Offset> _buildSlideAnimation() {
+    final dyFraction = widget.slideOffsetY <= 0
+        ? 0.0
+        : (widget.slideOffsetY / 200.0).clamp(0.02, 0.20);
+    return Tween<Offset>(
+      begin: Offset(0, dyFraction),
+      end: Offset.zero,
+    ).animate(_slideCurve);
+  }
+
+  @override
+  void didUpdateWidget(covariant StaggeredEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.duration != oldWidget.duration) {
+      _controller.duration = widget.duration;
+    }
+    if (widget.slideOffsetY != oldWidget.slideOffsetY) {
+      _slide = _buildSlideAnimation();
+    }
   }
 
   @override
@@ -104,6 +127,9 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
   @override
   void dispose() {
     _delayTimer?.cancel();
+    _opacityCurve.dispose();
+    _slideCurve.dispose();
+    _scaleCurve.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -114,23 +140,15 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
       return widget.child;
     }
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final dy = widget.slideOffsetY * (1.0 - _slide.value);
-        return Opacity(
-          opacity: _opacity.value.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, dy),
-            child: Transform.scale(
-              scale: _scale.value,
-              alignment: Alignment.center,
-              child: child,
-            ),
-          ),
-        );
-      },
-      child: widget.child,
+    return FadeTransition(
+      opacity: _opacityCurve,
+      child: SlideTransition(
+        position: _slide,
+        child: ScaleTransition(
+          scale: _scale,
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

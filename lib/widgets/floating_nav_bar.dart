@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,167 +26,189 @@ class FloatingNavBar extends StatelessWidget {
     super.key,
     required this.items,
     required this.selectedIndex,
-    required this.pagePosition,
+    this.pagePosition = 0.0,
+    this.pagePositionListenable,
     required this.onItemSelected,
   });
 
   final List<FloatingNavItem> items;
   final int selectedIndex;
 
-  /// Continuous fractional page index (`0.0 .. items.length - 1`) synced
-  /// directly to a [PageController] so swipes and taps stretch the pill smoothly.
+  /// Continuous fractional page index (`0.0 .. items.length - 1`) used when
+  /// [pagePositionListenable] is not provided.
   final double pagePosition;
 
+  /// Optional [ValueListenable] driven directly by a [PageController] so
+  /// swiping repaints only [FloatingNavBar] without rebuilding the parent shell.
+  final ValueListenable<double>? pagePositionListenable;
+
   final ValueChanged<int> onItemSelected;
+
+  Widget _buildNavTrack(
+    BuildContext context, {
+    required double rawPagePosition,
+    required bool disableAnimations,
+    required bool isDark,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = PocketThemeTokens.of(context);
+
+    final clampedPos = disableAnimations
+        ? selectedIndex.toDouble()
+        : rawPagePosition.clamp(0.0, (items.length - 1).toDouble());
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = items.length;
+        final slotWidth = constraints.maxWidth / count;
+
+        // Elastic stretching math: the leading edge reaches ahead
+        // faster while the trailing edge catches up cleanly, creating
+        // a tactile liquid pill stretch mid-transition.
+        final baseIndex = clampedPos.floor().clamp(0, count - 1);
+        final frac = (clampedPos - baseIndex).clamp(0.0, 1.0);
+        final leadT = frac == 0.0 ? 0.0 : math.pow(frac, 0.58).toDouble();
+        final trailT = frac == 0.0 ? 0.0 : math.pow(frac, 1.75).toDouble();
+
+        final pillLeft = (baseIndex + trailT) * slotWidth;
+        final pillRight = (baseIndex + 1 + leadT) * slotWidth;
+        final pillWidth =
+            (pillRight - pillLeft).clamp(slotWidth, constraints.maxWidth);
+
+        return Stack(
+          children: [
+            Positioned(
+              left: pillLeft,
+              top: 0,
+              bottom: 0,
+              width: pillWidth,
+              child: DecoratedBox(
+                key: const Key('floating_nav_pill'),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [
+                            colors.primary.withValues(alpha: 0.28),
+                            colors.primaryContainer.withValues(alpha: 0.90),
+                          ]
+                        : [
+                            colors.primary,
+                            const Color(0xFF149184),
+                          ],
+                  ),
+                  border: isDark
+                      ? Border.all(
+                          color: tokens.glowAccent.withValues(alpha: 0.35),
+                        )
+                      : null,
+                  boxShadow: [
+                    BoxShadow(
+                      color: tokens.glowAccent.withValues(
+                        alpha: isDark ? 0.22 : 0.24,
+                      ),
+                      blurRadius: 10,
+                      spreadRadius: -2,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                for (var i = 0; i < count; i++)
+                  Expanded(
+                    child: _FloatingNavTabButton(
+                      key: Key('nav_tab_$i'),
+                      item: items[i],
+                      selectionProgress:
+                          (1.0 - (clampedPos - i).abs()).clamp(0.0, 1.0),
+                      isSelected: selectedIndex == i,
+                      isDark: isDark,
+                      disableAnimations: disableAnimations,
+                      onTap: () {
+                        if (i != selectedIndex) {
+                          HapticFeedback.selectionClick();
+                        }
+                        onItemSelected(i);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final tokens = PocketThemeTokens.of(context);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final isDark = theme.brightness == Brightness.dark;
-
-    final clampedPos = disableAnimations
-        ? selectedIndex.toDouble()
-        : pagePosition.clamp(0.0, (items.length - 1).toDouble());
+    final listenable = pagePositionListenable;
 
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-        child: Container(
-          height: 68,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: isDark
-                  ? [
-                      const Color(0xF51A2B28),
-                      tokens.navBarBackground,
-                    ]
-                  : [
-                      const Color(0xFAFFFFFF),
-                      const Color(0xF5F2F8F6),
-                    ],
-            ),
-            border: Border.all(
-              color: isDark
-                  ? tokens.glowAccent.withValues(alpha: 0.20)
-                  : tokens.cardBorder.withValues(alpha: 0.95),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: tokens.navBarShadow,
-                blurRadius: 28,
-                spreadRadius: -4,
-                offset: const Offset(0, 12),
-              ),
-              BoxShadow(
-                color: tokens.glowAccent.withValues(
-                  alpha: isDark ? 0.14 : 0.08,
-                ),
-                blurRadius: 18,
-                spreadRadius: -6,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final count = items.length;
-                final slotWidth = constraints.maxWidth / count;
-
-                // Elastic stretching math: the leading edge reaches ahead
-                // faster while the trailing edge catches up cleanly, creating
-                // a tactile liquid pill stretch mid-transition.
-                final baseIndex = clampedPos.floor().clamp(0, count - 1);
-                final frac = (clampedPos - baseIndex).clamp(0.0, 1.0);
-                final leadT =
-                    frac == 0.0 ? 0.0 : math.pow(frac, 0.58).toDouble();
-                final trailT =
-                    frac == 0.0 ? 0.0 : math.pow(frac, 1.75).toDouble();
-
-                final pillLeft = (baseIndex + trailT) * slotWidth;
-                final pillRight = (baseIndex + 1 + leadT) * slotWidth;
-                final pillWidth =
-                    (pillRight - pillLeft).clamp(slotWidth, constraints.maxWidth);
-
-                return Stack(
-                  children: [
-                    Positioned(
-                      left: pillLeft,
-                      top: 0,
-                      bottom: 0,
-                      width: pillWidth,
-                      child: DecoratedBox(
-                        key: const Key('floating_nav_pill'),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(26),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: isDark
-                                ? [
-                                    colors.primary.withValues(alpha: 0.28),
-                                    colors.primaryContainer
-                                        .withValues(alpha: 0.90),
-                                  ]
-                                : [
-                                    colors.primary,
-                                    const Color(0xFF149184),
-                                  ],
-                          ),
-                          border: isDark
-                              ? Border.all(
-                                  color: tokens.glowAccent.withValues(
-                                    alpha: 0.35,
-                                  ),
-                                )
-                              : null,
-                          boxShadow: [
-                            BoxShadow(
-                              color: tokens.glowAccent.withValues(
-                                alpha: isDark ? 0.26 : 0.30,
-                              ),
-                              blurRadius: 14,
-                              spreadRadius: -2,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < count; i++)
-                          Expanded(
-                            child: _FloatingNavTabButton(
-                              key: Key('nav_tab_$i'),
-                              item: items[i],
-                              selectionProgress:
-                                  (1.0 - (clampedPos - i).abs()).clamp(0.0, 1.0),
-                              isSelected: selectedIndex == i,
-                              isDark: isDark,
-                              disableAnimations: disableAnimations,
-                              onTap: () {
-                                if (i != selectedIndex) {
-                                  HapticFeedback.selectionClick();
-                                }
-                                onItemSelected(i);
-                              },
-                            ),
-                          ),
+        child: RepaintBoundary(
+          child: Container(
+            height: 68,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [
+                        const Color(0xF51A2B28),
+                        tokens.navBarBackground,
+                      ]
+                    : [
+                        const Color(0xFAFFFFFF),
+                        const Color(0xF5F2F8F6),
                       ],
+              ),
+              border: Border.all(
+                color: isDark
+                    ? tokens.glowAccent.withValues(alpha: 0.20)
+                    : tokens.cardBorder.withValues(alpha: 0.95),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.navBarShadow,
+                  blurRadius: 20,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: listenable != null && !disableAnimations
+                  ? ValueListenableBuilder<double>(
+                      valueListenable: listenable,
+                      builder: (context, livePosition, _) => _buildNavTrack(
+                        context,
+                        rawPagePosition: livePosition,
+                        disableAnimations: disableAnimations,
+                        isDark: isDark,
+                      ),
+                    )
+                  : _buildNavTrack(
+                      context,
+                      rawPagePosition: pagePosition,
+                      disableAnimations: disableAnimations,
+                      isDark: isDark,
                     ),
-                  ],
-                );
-              },
             ),
           ),
         ),

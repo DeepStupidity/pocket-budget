@@ -8,12 +8,11 @@ import '../state/expense_controller.dart';
 import '../state/settings_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
-import '../widgets/animated_money_text.dart';
 import '../widgets/brand_emblem.dart';
 import '../widgets/floating_nav_bar.dart';
-import '../widgets/glow_card.dart';
 import '../widgets/staggered_entrance.dart';
 import 'expense_form_sheet.dart';
+import 'home_screen.dart';
 
 /// Main Material 3 shell with swipeable [PageView] tabs synced in real time
 /// with a floating rounded stretching-pill [FloatingNavBar].
@@ -65,9 +64,9 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   late final PageController _pageController;
+  final ValueNotifier<double> _pagePosition = ValueNotifier<double>(0.0);
   ExpenseController? _fallbackExpenseController;
   int _currentIndex = 0;
-  double _pagePosition = 0.0;
   bool _isAnimatingToTab = false;
 
   ExpenseController get _effectiveExpenseController =>
@@ -106,8 +105,8 @@ class _HomeShellState extends State<HomeShell> {
     if (!_pageController.hasClients) return;
     final nextPage = _pageController.page;
     if (nextPage == null) return;
-    if ((nextPage - _pagePosition).abs() > 0.001) {
-      setState(() => _pagePosition = nextPage);
+    if ((nextPage - _pagePosition.value).abs() > 0.001) {
+      _pagePosition.value = nextPage;
     }
   }
 
@@ -120,7 +119,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _selectTab(int index) async {
-    if (index == _currentIndex && (_pagePosition - index).abs() < 0.01) {
+    if (index == _currentIndex && (_pagePosition.value - index).abs() < 0.01) {
       return;
     }
     final disableAnimations =
@@ -129,7 +128,7 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _currentIndex = index);
     if (disableAnimations) {
       _pageController.jumpToPage(index);
-      setState(() => _pagePosition = index.toDouble());
+      _pagePosition.value = index.toDouble();
       return;
     }
 
@@ -166,7 +165,11 @@ class _HomeShellState extends State<HomeShell> {
               currency,
               hideMoney: widget.settingsController.hideMoney,
             );
-            return Text('Deleted ${expense.category.label} ($formattedAmount)');
+            return Text(
+              'Deleted ${expense.category.label} ($formattedAmount)',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            );
           },
         ),
         action: SnackBarAction(
@@ -194,13 +197,24 @@ class _HomeShellState extends State<HomeShell> {
 
     switch (result.action) {
       case ExpenseFormAction.saved:
-        final now = _now();
+        final selectedMonth = _effectiveExpenseController.selectedMonth;
         final saved = result.expense;
-        if (saved.date.year != now.year || saved.date.month != now.month) {
+        if (saved.date.year != selectedMonth.year ||
+            saved.date.month != selectedMonth.month) {
           _showFeedbackSnackBar(
             SnackBar(
               behavior: SnackBarBehavior.floating,
-              content: Text('Saved to ${DateFormatter.monthYear(saved.date)}'),
+              content: Text(
+                'Saved to ${DateFormatter.monthYear(saved.date)}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              action: SnackBarAction(
+                label: 'View',
+                onPressed: () {
+                  _effectiveExpenseController.selectMonth(saved.date);
+                },
+              ),
             ),
           );
         }
@@ -221,6 +235,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _pageController.removeListener(_handlePageScroll);
     _pageController.dispose();
+    _pagePosition.dispose();
     _fallbackExpenseController?.dispose();
     super.dispose();
   }
@@ -233,10 +248,7 @@ class _HomeShellState extends State<HomeShell> {
     final isDark = theme.brightness == Brightness.dark;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        widget.settingsController,
-        _effectiveExpenseController,
-      ]),
+      listenable: widget.settingsController,
       builder: (context, _) {
         final currency = widget.settingsController.currency!;
         final hideMoney = widget.settingsController.hideMoney;
@@ -287,11 +299,10 @@ class _HomeShellState extends State<HomeShell> {
                           physics: const BouncingScrollPhysics(),
                           onPageChanged: _handlePageChanged,
                           children: [
-                            _HomeTab(
+                            HomeScreen(
                               currency: currency,
                               hideMoney: hideMoney,
                               expenseController: _effectiveExpenseController,
-                              now: _now(),
                               onAddExpense: () => _openExpenseForm(),
                               onEditExpense: (expense) =>
                                   _openExpenseForm(initialExpense: expense),
@@ -346,7 +357,7 @@ class _HomeShellState extends State<HomeShell> {
           bottomNavigationBar: FloatingNavBar(
             items: _navItems,
             selectedIndex: _currentIndex,
-            pagePosition: _pagePosition,
+            pagePositionListenable: _pagePosition,
             onItemSelected: _selectTab,
           ),
         );
@@ -538,429 +549,6 @@ class _TabletCentered extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: child,
-      ),
-    );
-  }
-}
-
-class _HomeTab extends StatelessWidget {
-  const _HomeTab({
-    required this.currency,
-    required this.hideMoney,
-    required this.expenseController,
-    required this.now,
-    required this.onAddExpense,
-    required this.onEditExpense,
-    required this.onDismissExpense,
-  });
-
-  final AppCurrency currency;
-  final bool hideMoney;
-  final ExpenseController expenseController;
-  final DateTime now;
-  final VoidCallback onAddExpense;
-  final ValueChanged<Expense> onEditExpense;
-  final ValueChanged<Expense> onDismissExpense;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = PocketThemeTokens.of(context);
-    final monthLabel = DateFormatter.monthYear(now).toUpperCase();
-    final currentExpenses = expenseController.currentMonthExpenses;
-    final totalMinor = expenseController.currentMonthTotalMinor;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 168),
-      children: [
-        _TabletCentered(
-          child: StaggeredEntrance(
-            index: 0,
-            child: GlowCard(
-              showAmbientAsset: true,
-              showGlassSheen: true,
-              gradient: tokens.heroGradient,
-              backgroundColor: tokens.heroBackground,
-              borderColor: tokens.glowAccent.withValues(alpha: 0.34),
-              glowColor: tokens.glowAccent,
-              glowOpacity: 0.24,
-              enableGlowPulse: true,
-              // Continuous velvety slow glow on live phones; finite single
-              // cycle in widget tests so pumpAndSettle never hangs.
-              glowPulseCycles: GlowCard.isLiveAppBinding ? null : 1,
-              pulseDuration: const Duration(milliseconds: 3600),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: tokens.glowAccent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: tokens.glowAccent.withValues(alpha: 0.8),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '$monthLabel • TOTAL',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: tokens.heroMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedMoneyText(
-                      amountMinor: totalMinor,
-                      currency: currency,
-                      hideMoney: hideMoney,
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: tokens.heroForeground,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    height: 1,
-                    color: tokens.heroForeground.withValues(alpha: 0.12),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _HeroMetaPill(
-                        icon: Icons.payments_outlined,
-                        label: '${currency.name} (${currency.code})',
-                        tokens: tokens,
-                      ),
-                      _HeroMetaPill(
-                        icon: Icons.lock_outline_rounded,
-                        label: 'On-device only',
-                        tokens: tokens,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        if (currentExpenses.isEmpty)
-          _TabletCentered(
-            child: StaggeredEntrance(
-              index: 1,
-              child: _DepthCard(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            colors.primaryContainer,
-                            tokens.subtleSurface,
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: colors.primary.withValues(alpha: 0.20),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.receipt_long_rounded,
-                        size: 30,
-                        color: colors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'No expenses this month',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Log your first expense offline. Tap any entry anytime to edit or swipe to remove.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    FilledButton.icon(
-                      key: const Key('empty_add_expense_button'),
-                      onPressed: onAddExpense,
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text(
-                        'Add expense',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-        else ...[
-          _TabletCentered(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Text(
-                        'THIS MONTH',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.subtleSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: tokens.cardBorder),
-                      ),
-                      child: Text(
-                        '${currentExpenses.length} ${currentExpenses.length == 1 ? 'entry' : 'entries'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          for (var i = 0; i < currentExpenses.length; i++)
-            _TabletCentered(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _ExpenseListItem(
-                  expense: currentExpenses[i],
-                  currency: currency,
-                  hideMoney: hideMoney,
-                  onTap: () => onEditExpense(currentExpenses[i]),
-                  onDismissed: () => onDismissExpense(currentExpenses[i]),
-                ),
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _ExpenseListItem extends StatelessWidget {
-  const _ExpenseListItem({
-    required this.expense,
-    required this.currency,
-    required this.hideMoney,
-    required this.onTap,
-    required this.onDismissed,
-  });
-
-  final Expense expense;
-  final AppCurrency currency;
-  final bool hideMoney;
-  final VoidCallback onTap;
-  final VoidCallback onDismissed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = PocketThemeTokens.of(context);
-    final brightness = theme.brightness;
-    final category = expense.category;
-    final trimmedNote = expense.note.trim();
-    final hasNote = trimmedNote.isNotEmpty;
-    final title = hasNote ? trimmedNote : category.label;
-    final subtitle = hasNote
-        ? '${category.label} • ${DateFormatter.shortDate(expense.date)}'
-        : DateFormatter.shortDate(expense.date);
-
-    return Dismissible(
-      key: Key('dismiss_expense_${expense.id ?? expense.hashCode}'),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: tokens.dangerSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: tokens.dangerColor.withValues(alpha: 0.35)),
-        ),
-        child: Icon(
-          Icons.delete_outline_rounded,
-          color: tokens.dangerColor,
-        ),
-      ),
-      onDismissed: (_) => onDismissed(),
-      child: _DepthCard(
-        padding: EdgeInsets.zero,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            key: Key('expense_item_${expense.id ?? expense.hashCode}'),
-            borderRadius: BorderRadius.circular(20),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: category.badgeColor(brightness),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      category.icon,
-                      size: 22,
-                      color: category.accentColor(brightness),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 120),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        MoneyFormatter.formatDisplay(
-                          expense.amountMinor,
-                          currency,
-                          hideMoney: hideMoney,
-                        ),
-                        maxLines: 1,
-                        style: AppTheme.tabularFigures(
-                          theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroMetaPill extends StatelessWidget {
-  const _HeroMetaPill({
-    required this.icon,
-    required this.label,
-    required this.tokens,
-  });
-
-  final IconData icon;
-  final String label;
-  final PocketThemeTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: tokens.heroForeground.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: tokens.heroForeground.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: tokens.glowAccent),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: tokens.heroForeground.withValues(alpha: 0.9),
-                letterSpacing: 0.1,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

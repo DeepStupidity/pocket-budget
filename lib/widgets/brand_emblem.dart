@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -24,6 +26,8 @@ class BrandEmblem extends StatelessWidget {
     final tokens = PocketThemeTokens.of(context);
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodePx = (size * dpr).round().clamp(96, 384);
     final outerRadius = (size * 0.29).clamp(10.0, 32.0);
     final innerRadius = (size * 0.26).clamp(8.0, 28.0);
     final rimPadding = size >= 72 ? 3.5 : 1.5;
@@ -58,6 +62,8 @@ class BrandEmblem extends StatelessWidget {
         child: Image.asset(
           assetPath,
           fit: BoxFit.cover,
+          cacheWidth: decodePx,
+          cacheHeight: decodePx,
         ),
       ),
     );
@@ -77,35 +83,36 @@ class BrandEmblem extends StatelessWidget {
         fromHeroContext,
         toHeroContext,
       ) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
+        final flightDecodePx = (math.max(size, 108.0) *
+                MediaQuery.devicePixelRatioOf(flightContext))
+            .round()
+            .clamp(96, 384);
+        final prebuiltImage = Image.asset(
+          assetPath,
+          fit: BoxFit.cover,
+          cacheWidth: flightDecodePx,
+          cacheHeight: flightDecodePx,
         );
         return AnimatedBuilder(
-          animation: curved,
+          animation: animation,
+          child: prebuiltImage,
           builder: (context, child) {
-            final radius = BorderRadius.circular(
-              28 - (16 * curved.value),
-            );
+            final t = Curves.easeOutCubic.transform(animation.value);
+            final radius = BorderRadius.circular(28 - (16 * t));
             return DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: radius,
                 boxShadow: [
                   BoxShadow(
-                    color: tokens.glowAccent.withValues(
-                      alpha: 0.34 * (1 - curved.value * 0.45),
-                    ),
-                    blurRadius: 24,
+                    color: tokens.glowAccent.withValues(alpha: 0.26),
+                    blurRadius: 20,
                     spreadRadius: -2,
                   ),
                 ],
               ),
               child: ClipRRect(
                 borderRadius: radius,
-                child: Image.asset(
-                  assetPath,
-                  fit: BoxFit.cover,
-                ),
+                child: child,
               ),
             );
           },

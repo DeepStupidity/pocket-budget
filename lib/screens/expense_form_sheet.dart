@@ -202,7 +202,7 @@ class _ExpenseFormContentState extends State<ExpenseFormContent> {
     if (!_amountRevealed && _isEditing) {
       amountMinor = widget.initialExpense!.amountMinor;
     } else {
-      final parsed = MoneyFormatter.parseToMinor(
+      final parsed = MoneyFormatter.parseValidExpenseMinor(
         _amountController.text,
         widget.currency,
       );
@@ -361,6 +361,8 @@ class _ExpenseFormContentState extends State<ExpenseFormContent> {
                   decoration: InputDecoration(
                     labelText: 'Amount (${widget.currency.code})',
                     helperText: 'Tap to reveal and edit amount',
+                    helperMaxLines: 2,
+                    errorMaxLines: 2,
                     suffixIcon: const Icon(Icons.visibility_off_outlined),
                   ),
                   child: Text(
@@ -394,19 +396,12 @@ class _ExpenseFormContentState extends State<ExpenseFormContent> {
                 hintText: widget.currency == AppCurrency.iqd ? '25000' : '12.50',
                 prefixText: widget.currency == AppCurrency.usd ? r'$ ' : null,
                 suffixText: widget.currency == AppCurrency.iqd ? 'IQD' : null,
+                errorMaxLines: 2,
               ),
-              validator: (value) {
-                final parsed = MoneyFormatter.parseToMinor(
-                  value ?? '',
-                  widget.currency,
-                );
-                if (parsed == null) {
-                  return widget.currency == AppCurrency.iqd
-                      ? 'Enter a valid whole-dinar amount'
-                      : 'Enter a valid amount (e.g. 12.50)';
-                }
-                return null;
-              },
+              validator: (value) => MoneyFormatter.validateExpenseInput(
+                value ?? '',
+                widget.currency,
+              ),
             ),
           const SizedBox(height: 18),
           Text(
@@ -455,6 +450,8 @@ class _ExpenseFormContentState extends State<ExpenseFormContent> {
               ),
               child: Text(
                 DateFormatter.shortDate(_selectedDate),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -479,6 +476,8 @@ class _ExpenseFormContentState extends State<ExpenseFormContent> {
             onPressed: _isSubmitting ? null : _handleSave,
             child: Text(
               _isEditing ? 'Save changes' : 'Save expense',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -544,11 +543,15 @@ class _CategoryPill extends StatelessWidget {
                   color: isSelected ? accent : colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  category.label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: isSelected ? accent : colors.onSurface,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    category.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: isSelected ? accent : colors.onSurface,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
