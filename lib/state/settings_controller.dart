@@ -18,6 +18,7 @@ class SettingsController extends ChangeNotifier {
   AppCurrency? get currency => _settings.currency;
   int? get monthlyBudgetMinor => _settings.monthlyBudgetMinor;
   ThemeMode get themeMode => _settings.themeMode;
+  bool get hideMoney => _settings.hideMoney;
 
   Future<void> load() async {
     _settings = await _repository.loadSettings();
@@ -55,4 +56,13 @@ class SettingsController extends ChangeNotifier {
     _settings = _settings.copyWith(themeMode: mode);
     notifyListeners();
   }
+
+  Future<void> setHideMoney(bool hideMoney) async {
+    if (_settings.hideMoney == hideMoney) return;
+    await _repository.saveHideMoney(hideMoney);
+    _settings = _settings.copyWith(hideMoney: hideMoney);
+    notifyListeners();
+  }
+
+  Future<void> toggleHideMoney() => setHideMoney(!_settings.hideMoney);
 }

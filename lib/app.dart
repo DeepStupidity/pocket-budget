@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/expense_repository.dart';
 import 'models/app_settings.dart';
+import 'models/expense.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
+import 'state/expense_controller.dart';
 import 'state/settings_controller.dart';
 import 'theme/app_theme.dart';
 
@@ -16,13 +19,15 @@ class PocketBudgetApp extends StatefulWidget {
   const PocketBudgetApp({
     super.key,
     required this.settingsController,
+    this.expenseController,
     this.showSplash = true,
-    this.splashDuration = const Duration(milliseconds: 1100),
+    this.splashDuration,
   });
 
   final SettingsController settingsController;
+  final ExpenseController? expenseController;
   final bool showSplash;
-  final Duration splashDuration;
+  final Duration? splashDuration;
 
   @override
   State<PocketBudgetApp> createState() => _PocketBudgetAppState();
@@ -30,10 +35,43 @@ class PocketBudgetApp extends StatefulWidget {
 
 class _PocketBudgetAppState extends State<PocketBudgetApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  ExpenseController? _fallbackExpenseController;
+
+  ExpenseController get _effectiveExpenseController =>
+      widget.expenseController ?? _fallbackExpenseController!;
+
+  Duration get _effectiveSplashDuration {
+    if (widget.splashDuration != null) {
+      return widget.splashDuration!;
+    }
+    return widget.settingsController.hasSelectedCurrency
+        ? const Duration(milliseconds: 1200)
+        : const Duration(milliseconds: 2500);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.expenseController == null) {
+      _fallbackExpenseController = ExpenseController(
+        repository: _InMemoryExpenseRepository(),
+      );
+    }
+  }
 
   @override
   void didUpdateWidget(covariant PocketBudgetApp oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.expenseController != null && _fallbackExpenseController != null) {
+      _fallbackExpenseController!.dispose();
+      _fallbackExpenseController = null;
+    } else if (widget.expenseController == null &&
+        _fallbackExpenseController == null) {
+      _fallbackExpenseController = ExpenseController(
+        repository: _InMemoryExpenseRepository(),
+      );
+    }
+
     if (!widget.showSplash && oldWidget.showSplash) {
       final nav = _navigatorKey.currentState;
       if (nav != null) {
@@ -48,13 +86,23 @@ class _PocketBudgetAppState extends State<PocketBudgetApp> {
     }
   }
 
+  @override
+  void dispose() {
+    _fallbackExpenseController?.dispose();
+    super.dispose();
+  }
+
   Widget _buildDestination() {
     if (!widget.settingsController.hasSelectedCurrency) {
       return _OnboardingRouteHost(
         settingsController: widget.settingsController,
+        expenseController: _effectiveExpenseController,
       );
     }
-    return HomeShell(settingsController: widget.settingsController);
+    return HomeShell(
+      settingsController: widget.settingsController,
+      expenseController: _effectiveExpenseController,
+    );
   }
 
   PageRoute<void> _buildMorphRoute({
@@ -96,7 +144,7 @@ class _PocketBudgetAppState extends State<PocketBudgetApp> {
           themeMode: widget.settingsController.themeMode,
           home: widget.showSplash
               ? _SplashRouteHost(
-                  duration: widget.splashDuration,
+                  duration: _effectiveSplashDuration,
                   onNavigateNext: (splashContext) {
                     final disableAnimations =
                         MediaQuery.maybeDisableAnimationsOf(splashContext) ??
@@ -137,9 +185,13 @@ class _SplashRouteHost extends StatelessWidget {
 }
 
 class _OnboardingRouteHost extends StatefulWidget {
-  const _OnboardingRouteHost({required this.settingsController});
+  const _OnboardingRouteHost({
+    required this.settingsController,
+    required this.expenseController,
+  });
 
   final SettingsController settingsController;
+  final ExpenseController expenseController;
 
   @override
   State<_OnboardingRouteHost> createState() => _OnboardingRouteHostState();
@@ -161,8 +213,10 @@ class _OnboardingRouteHostState extends State<_OnboardingRouteHost> {
             ? Duration.zero
             : const Duration(milliseconds: 360),
         reverseTransitionDuration: Duration.zero,
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            HomeShell(settingsController: widget.settingsController),
+        pageBuilder: (context, animation, secondaryAnimation) => HomeShell(
+          settingsController: widget.settingsController,
+          expenseController: widget.expenseController,
+        ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           if (disableAnimations) return child;
           return FadeTransition(
@@ -183,5 +237,38 @@ class _OnboardingRouteHostState extends State<_OnboardingRouteHost> {
       key: const ValueKey('onboarding_screen'),
       onCurrencyConfirmed: _handleConfirmed,
     );
+  }
+}
+
+class _InMemoryExpenseRepository implements ExpenseRepository {
+  final List<Expense> _items = <Expense>[];
+  int _nextId = 1;
+
+  @override
+  Future<List<Expense>> getAll() async => List<Expense>.from(_items);
+
+  @override
+  Future<Expense> insert(Expense expense) async {
+    final assignedId = expense.id ?? _nextId++;
+    if (assignedId >= _nextId) {
+      _nextId = assignedId + 1;
+    }
+    final saved = expense.copyWith(id: assignedId);
+    _items.removeWhere((e) => e.id == assignedId);
+    _items.add(saved);
+    return saved;
+  }
+
+  @override
+  Future<void> update(Expense expense) async {
+    final index = _items.indexWhere((e) => e.id == expense.id);
+    if (index >= 0) {
+      _items[index] = expense;
+    }
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    _items.removeWhere((e) => e.id == id);
   }
 }

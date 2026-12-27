@@ -4,10 +4,16 @@ import 'package:pocket_budget/models/app_settings.dart';
 
 /// In-memory [SettingsRepository] used in unit and widget tests.
 class FakeSettingsRepository implements SettingsRepository {
-  FakeSettingsRepository({AppSettings initial = const AppSettings()})
-    : _settings = initial;
+  FakeSettingsRepository({
+    AppSettings initial = const AppSettings(),
+    bool? hideMoney,
+  }) : _settings = hideMoney != null
+           ? initial.copyWith(hideMoney: hideMoney)
+           : initial;
 
   AppSettings _settings;
+
+  bool get hideMoney => _settings.hideMoney;
 
   @override
   Future<AppSettings> loadSettings() async => _settings;
@@ -28,5 +34,10 @@ class FakeSettingsRepository implements SettingsRepository {
   @override
   Future<void> saveThemeMode(ThemeMode themeMode) async {
     _settings = _settings.copyWith(themeMode: themeMode);
+  }
+
+  @override
+  Future<void> saveHideMoney(bool hideMoney) async {
+    _settings = _settings.copyWith(hideMoney: hideMoney);
   }
 }

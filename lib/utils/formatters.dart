@@ -6,9 +6,20 @@ import '../models/app_settings.dart';
 class MoneyFormatter {
   MoneyFormatter._();
 
+  static const String maskedPlaceholder = '••••';
+
   static final NumberFormat _wholeNumberFormat = NumberFormat.decimalPattern(
     'en_US',
   );
+
+  /// Formats a stored whole-number amount, returning [maskedPlaceholder] when
+  /// [hideMoney] is enabled.
+  static String formatDisplay(
+    int amountMinor,
+    AppCurrency currency, {
+    bool hideMoney = false,
+  }) =>
+      hideMoney ? maskedPlaceholder : format(amountMinor, currency);
 
   /// Formats a stored whole-number amount for display.
   ///

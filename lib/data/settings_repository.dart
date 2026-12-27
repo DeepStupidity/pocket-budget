@@ -10,6 +10,7 @@ abstract class SettingsRepository {
   Future<void> saveCurrency(AppCurrency currency);
   Future<void> saveMonthlyBudget(int? monthlyBudgetMinor);
   Future<void> saveThemeMode(ThemeMode themeMode);
+  Future<void> saveHideMoney(bool hideMoney);
 }
 
 /// Offline settings storage backed by [SharedPreferences].
@@ -19,6 +20,7 @@ class SharedPreferencesSettingsRepository implements SettingsRepository {
   static const _currencyKey = 'currency_code';
   static const _monthlyBudgetKey = 'monthly_budget_minor';
   static const _themeModeKey = 'theme_mode';
+  static const _hideMoneyKey = 'hide_money';
 
   final SharedPreferences _prefs;
 
@@ -27,11 +29,13 @@ class SharedPreferencesSettingsRepository implements SettingsRepository {
     final currency = AppCurrency.fromCode(_prefs.getString(_currencyKey));
     final budget = _prefs.getInt(_monthlyBudgetKey);
     final themeMode = _parseThemeMode(_prefs.getString(_themeModeKey));
+    final hideMoney = _prefs.getBool(_hideMoneyKey) ?? false;
 
     return AppSettings(
       currency: currency,
       monthlyBudgetMinor: budget,
       themeMode: themeMode,
+      hideMoney: hideMoney,
     );
   }
 
@@ -52,6 +56,11 @@ class SharedPreferencesSettingsRepository implements SettingsRepository {
   @override
   Future<void> saveThemeMode(ThemeMode themeMode) async {
     await _prefs.setString(_themeModeKey, themeMode.name);
+  }
+
+  @override
+  Future<void> saveHideMoney(bool hideMoney) async {
+    await _prefs.setBool(_hideMoneyKey, hideMoney);
   }
 
   ThemeMode _parseThemeMode(String? value) {

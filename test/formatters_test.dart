@@ -59,4 +59,63 @@ void main() {
       expect(MoneyFormatter.formatForInput(5, AppCurrency.usd), '0.05');
     });
   });
+
+  group('MoneyFormatter.formatDisplay & maskedPlaceholder', () {
+    test('maskedPlaceholder uses four bullet characters', () {
+      expect(MoneyFormatter.maskedPlaceholder, '••••');
+    });
+
+    test('formatDisplay returns formatted money when hideMoney is false', () {
+      expect(
+        MoneyFormatter.formatDisplay(25000, AppCurrency.iqd),
+        '25,000 IQD',
+      );
+      expect(
+        MoneyFormatter.formatDisplay(1250, AppCurrency.usd, hideMoney: false),
+        r'$12.50',
+      );
+      expect(
+        MoneyFormatter.formatDisplay(0, AppCurrency.usd, hideMoney: false),
+        r'$0.00',
+      );
+    });
+
+    test('formatDisplay returns maskedPlaceholder when hideMoney is true', () {
+      expect(
+        MoneyFormatter.formatDisplay(25000, AppCurrency.iqd, hideMoney: true),
+        MoneyFormatter.maskedPlaceholder,
+      );
+      expect(
+        MoneyFormatter.formatDisplay(1250, AppCurrency.usd, hideMoney: true),
+        MoneyFormatter.maskedPlaceholder,
+      );
+      expect(
+        MoneyFormatter.formatDisplay(0, AppCurrency.iqd, hideMoney: true),
+        MoneyFormatter.maskedPlaceholder,
+      );
+      expect(
+        MoneyFormatter.formatDisplay(-500, AppCurrency.usd, hideMoney: true),
+        MoneyFormatter.maskedPlaceholder,
+      );
+    });
+  });
+
+  group('MoneyFormatter.parseToMinor additional edge cases', () {
+    test('handles currency markers, whitespace, and trailing decimal edge cases', () {
+      expect(MoneyFormatter.parseToMinor('  25,000 iqd ', AppCurrency.iqd), 25000);
+      expect(MoneyFormatter.parseToMinor('IQD', AppCurrency.iqd), isNull);
+      expect(MoneyFormatter.parseToMinor(r'$', AppCurrency.usd), isNull);
+      expect(MoneyFormatter.parseToMinor('12.', AppCurrency.usd), 1200);
+      expect(MoneyFormatter.parseToMinor('.50', AppCurrency.usd), isNull);
+      expect(MoneyFormatter.parseToMinor('0.01', AppCurrency.usd), 1);
+    });
+  });
+
+  group('DateFormatter', () {
+    test('formats shortDate and monthYear consistently', () {
+      final date = DateTime(2026, 4, 9);
+      expect(DateFormatter.shortDate(date), 'Apr 9, 2026');
+      expect(DateFormatter.monthYear(date), 'April 2026');
+    });
+  });
 }

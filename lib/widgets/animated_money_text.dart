@@ -11,6 +11,7 @@ class AnimatedMoneyText extends StatelessWidget {
     super.key,
     required this.amountMinor,
     required this.currency,
+    this.hideMoney = false,
     this.style,
     this.duration = const Duration(milliseconds: 360),
     this.curve = Curves.easeOutCubic,
@@ -22,6 +23,7 @@ class AnimatedMoneyText extends StatelessWidget {
 
   final int amountMinor;
   final AppCurrency currency;
+  final bool hideMoney;
   final TextStyle? style;
   final Duration duration;
   final Curve curve;
@@ -36,22 +38,39 @@ class AnimatedMoneyText extends StatelessWidget {
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final effectiveStyle = AppTheme.tabularFigures(style);
 
-    return TweenAnimationBuilder<int>(
-      tween: IntTween(
-        begin: animateOnMount && !disableAnimations ? 0 : amountMinor,
-        end: amountMinor,
-      ),
-      duration: disableAnimations ? Duration.zero : duration,
-      curve: curve,
-      builder: (context, value, _) {
-        return Text(
-          MoneyFormatter.format(value, currency),
-          style: effectiveStyle,
-          textAlign: textAlign,
-          maxLines: maxLines,
-          overflow: overflow,
-        );
-      },
+    return AnimatedSwitcher(
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: hideMoney
+          ? Text(
+              MoneyFormatter.maskedPlaceholder,
+              key: const ValueKey<bool>(true),
+              style: effectiveStyle,
+              textAlign: textAlign,
+              maxLines: maxLines,
+              overflow: overflow,
+            )
+          : TweenAnimationBuilder<int>(
+              key: const ValueKey<bool>(false),
+              tween: IntTween(
+                begin: animateOnMount && !disableAnimations ? 0 : amountMinor,
+                end: amountMinor,
+              ),
+              duration: disableAnimations ? Duration.zero : duration,
+              curve: curve,
+              builder: (context, value, _) {
+                return Text(
+                  MoneyFormatter.format(value, currency),
+                  style: effectiveStyle,
+                  textAlign: textAlign,
+                  maxLines: maxLines,
+                  overflow: overflow,
+                );
+              },
+            ),
     );
   }
 }

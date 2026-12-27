@@ -52,6 +52,7 @@ class AppSettings {
     this.currency,
     this.monthlyBudgetMinor,
     this.themeMode = ThemeMode.system,
+    this.hideMoney = false,
   });
 
   /// Chosen once on first launch; null until the user picks IQD or USD.
@@ -63,6 +64,9 @@ class AppSettings {
   /// Light, Dark, or System appearance.
   final ThemeMode themeMode;
 
+  /// Whether monetary values across the UI are masked for privacy.
+  final bool hideMoney;
+
   bool get hasSelectedCurrency => currency != null;
 
   AppSettings copyWith({
@@ -70,6 +74,7 @@ class AppSettings {
     int? monthlyBudgetMinor,
     bool clearMonthlyBudget = false,
     ThemeMode? themeMode,
+    bool? hideMoney,
   }) {
     return AppSettings(
       currency: currency ?? this.currency,
@@ -77,6 +82,7 @@ class AppSettings {
           ? null
           : (monthlyBudgetMinor ?? this.monthlyBudgetMinor),
       themeMode: themeMode ?? this.themeMode,
+      hideMoney: hideMoney ?? this.hideMoney,
     );
   }
 }
