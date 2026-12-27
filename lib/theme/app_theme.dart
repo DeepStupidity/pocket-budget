@@ -252,6 +252,7 @@ class AppTheme {
       surfaceContainerHighest: tokens.subtleSurface,
       outlineVariant: tokens.cardBorder,
       error: tokens.dangerColor,
+      onError: isDark ? const Color(0xFF3B080A) : const Color(0xFFFFFFFF),
       errorContainer: tokens.dangerSurface,
       onErrorContainer: tokens.dangerColor,
     );
@@ -319,6 +320,21 @@ class AppTheme {
           side: BorderSide(color: tokens.cardBorder),
         ),
         margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: tokens.cardBorder),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(

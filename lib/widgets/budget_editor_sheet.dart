@@ -20,7 +20,10 @@ Future<void> showBudgetEditor(
     return showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        final tokens = PocketThemeTokens.of(dialogContext);
         return Dialog(
+          backgroundColor: tokens.cardGradientTop,
+          surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
@@ -41,6 +44,7 @@ Future<void> showBudgetEditor(
 
   return showModalBottomSheet<void>(
     context: context,
+    backgroundColor: PocketThemeTokens.of(context).cardGradientTop,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

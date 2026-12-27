@@ -147,175 +147,294 @@ class _HomeScreenState extends State<HomeScreen>
     final budgetSummary = widget.expenseController.selectedMonthBudgetSummary(
       widget.monthlyBudgetMinor,
     );
-    final bottomClearance = math.max(
-      184.0,
-      MediaQuery.paddingOf(context).bottom + 102.0,
-    );
+    final isTabletShell = MediaQuery.sizeOf(context).width >= 600;
+    final bottomClearance = isTabletShell
+        ? math.max(28.0, MediaQuery.paddingOf(context).bottom + 24.0)
+        : math.max(184.0, MediaQuery.paddingOf(context).bottom + 102.0);
 
     final sectionTitle = isCurrentMonth
         ? 'THIS MONTH'
         : DateFormatter.monthYear(selectedMonth).toUpperCase();
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
-          sliver: SliverToBoxAdapter(
-            child: _TabletCentered(
-              child: GlowCard(
-                showAmbientAsset: true,
-                showGlassSheen: true,
-                gradient: tokens.heroGradient,
-                backgroundColor: tokens.heroBackground,
-                borderColor: tokens.glowAccent.withValues(alpha: 0.34),
-                glowColor: tokens.glowAccent,
-                glowOpacity: 0.24,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
+    Widget buildHeroCard({double horizontalPadding = 20}) {
+      return GlowCard(
+        showAmbientAsset: true,
+        showGlassSheen: true,
+        gradient: tokens.heroGradient,
+        backgroundColor: tokens.heroBackground,
+        borderColor: tokens.glowAccent.withValues(alpha: 0.34),
+        glowColor: tokens.glowAccent,
+        glowOpacity: 0.24,
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: 12,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MonthSwitcher(
+              selectedMonth: selectedMonth,
+              canGoNext: canGoNext,
+              onPrevious: widget.expenseController.goToPreviousMonth,
+              onNext: widget.expenseController.goToNextMonth,
+              onHero: true,
+              currentDate: widget.expenseController.currentDate,
+              selectedDate: _selectedCalendarDate,
+              onMonthSelected: _handleCalendarDateSelected,
+            ),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: AnimatedMoneyText(
+                amountMinor: totalMinor,
+                currency: widget.currency,
+                hideMoney: widget.hideMoney,
+                maxLines: 1,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  color: tokens.heroForeground,
                 ),
-                child: Column(
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: 1,
+              color: tokens.heroForeground.withValues(alpha: 0.12),
+            ),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _HeroMetaPill(
+                    icon: Icons.payments_outlined,
+                    label: '${widget.currency.name} (${widget.currency.code})',
+                    tokens: tokens,
+                  ),
+                  const SizedBox(width: 8),
+                  _HeroMetaPill(
+                    icon: Icons.receipt_long_outlined,
+                    label: _formatExpenseCount(count),
+                    tokens: tokens,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final budgetBanner = BudgetBanner(
+      summary: budgetSummary,
+      currency: widget.currency,
+      hideMoney: widget.hideMoney,
+      onTap: widget.onEditBudget ?? () {},
+    );
+
+    final emptySwitcher = AnimatedSwitcher(
+      duration: disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => disableAnimations
+          ? child
+          : FadeTransition(opacity: animation, child: child),
+      child: _EmptyMonthCard(
+        key: ValueKey<DateTime>(
+          DateTime(selectedMonth.year, selectedMonth.month),
+        ),
+        selectedMonth: selectedMonth,
+        isCurrentMonth: isCurrentMonth,
+        onAddExpense: widget.onAddExpense,
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isTwoColumn = constraints.maxWidth >= 510.0;
+
+        if (isTwoColumn) {
+          final isCompact = constraints.maxWidth < 640.0;
+          final outerH = isCompact ? 12.0 : 20.0;
+          final colGap = isCompact ? 12.0 : 20.0;
+          final heroHPadding = isCompact ? 14.0 : 20.0;
+
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: outerH),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MonthSwitcher(
-                      selectedMonth: selectedMonth,
-                      canGoNext: canGoNext,
-                      onPrevious: widget.expenseController.goToPreviousMonth,
-                      onNext: widget.expenseController.goToNextMonth,
-                      onHero: true,
-                      currentDate: widget.expenseController.currentDate,
-                      selectedDate: _selectedCalendarDate,
-                      onMonthSelected: _handleCalendarDateSelected,
-                    ),
-                    const SizedBox(height: 8),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: AnimatedMoneyText(
-                        amountMinor: totalMinor,
-                        currency: widget.currency,
-                        hideMoney: widget.hideMoney,
-                        maxLines: 1,
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          color: tokens.heroForeground,
+                    Expanded(
+                      flex: 44,
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.only(
+                          top: 8,
+                          bottom: bottomClearance,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            buildHeroCard(horizontalPadding: heroHPadding),
+                            const SizedBox(height: 12),
+                            budgetBanner,
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      height: 1,
-                      color: tokens.heroForeground.withValues(alpha: 0.12),
-                    ),
-                    const SizedBox(height: 8),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _HeroMetaPill(
-                            icon: Icons.payments_outlined,
-                            label:
-                                '${widget.currency.name} (${widget.currency.code})',
-                            tokens: tokens,
-                          ),
-                          const SizedBox(width: 8),
-                          _HeroMetaPill(
-                            icon: Icons.receipt_long_outlined,
-                            label: _formatExpenseCount(count),
-                            tokens: tokens,
-                          ),
-                        ],
-                      ),
+                    SizedBox(width: colGap),
+                    Expanded(
+                      flex: 56,
+                      child: expenses.isEmpty
+                          ? SingleChildScrollView(
+                              padding: EdgeInsets.only(
+                                top: 8,
+                                bottom: bottomClearance,
+                              ),
+                              child: emptySwitcher,
+                            )
+                          : CustomScrollView(
+                              slivers: [
+                                SliverPadding(
+                                  padding: EdgeInsets.only(
+                                    top: 8,
+                                    bottom: bottomClearance,
+                                  ),
+                                  sliver: SliverFadeTransition(
+                                    opacity: _listFadeAnimation,
+                                    sliver: SliverMainAxisGroup(
+                                      slivers: [
+                                        SliverToBoxAdapter(
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 10,
+                                            ),
+                                            child: Text(
+                                              sectionTitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        SliverList.builder(
+                                          itemCount: expenses.length,
+                                          itemBuilder: (context, index) {
+                                            final expense = expenses[index];
+                                            return Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 10,
+                                              ),
+                                              child: ExpenseTile(
+                                                expense: expense,
+                                                currency: widget.currency,
+                                                hideMoney: widget.hideMoney,
+                                                onTap: () => widget
+                                                    .onEditExpense(expense),
+                                                onDismissed: () => widget
+                                                    .onDismissExpense(expense),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          sliver: SliverToBoxAdapter(
-            child: _TabletCentered(
-              child: BudgetBanner(
-                summary: budgetSummary,
-                currency: widget.currency,
-                hideMoney: widget.hideMoney,
-                onTap: widget.onEditBudget ?? () {},
-              ),
-            ),
-          ),
-        ),
-        if (expenses.isEmpty)
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, bottomClearance),
-            sliver: SliverToBoxAdapter(
-              child: _TabletCentered(
-                child: AnimatedSwitcher(
-                  duration: disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  child: _EmptyMonthCard(
-                    key: ValueKey<DateTime>(
-                      DateTime(selectedMonth.year, selectedMonth.month),
-                    ),
-                    selectedMonth: selectedMonth,
-                    isCurrentMonth: isCurrentMonth,
-                    onAddExpense: widget.onAddExpense,
-                  ),
+          );
+        }
+
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+              sliver: SliverToBoxAdapter(
+                child: _TabletCentered(
+                  child: buildHeroCard(),
                 ),
               ),
             ),
-          )
-        else
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, bottomClearance),
-            sliver: SliverFadeTransition(
-              opacity: _listFadeAnimation,
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: _TabletCentered(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          sectionTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.onSurfaceVariant,
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              sliver: SliverToBoxAdapter(
+                child: _TabletCentered(
+                  child: budgetBanner,
+                ),
+              ),
+            ),
+            if (expenses.isEmpty)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, bottomClearance),
+                sliver: SliverToBoxAdapter(
+                  child: _TabletCentered(
+                    child: emptySwitcher,
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, bottomClearance),
+                sliver: SliverFadeTransition(
+                  opacity: _listFadeAnimation,
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: _TabletCentered(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              sectionTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      SliverList.builder(
+                        itemCount: expenses.length,
+                        itemBuilder: (context, index) {
+                          final expense = expenses[index];
+                          return _TabletCentered(
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: ExpenseTile(
+                                expense: expense,
+                                currency: widget.currency,
+                                hideMoney: widget.hideMoney,
+                                onTap: () => widget.onEditExpense(expense),
+                                onDismissed: () =>
+                                    widget.onDismissExpense(expense),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  SliverList.builder(
-                    itemCount: expenses.length,
-                    itemBuilder: (context, index) {
-                      final expense = expenses[index];
-                      return _TabletCentered(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: ExpenseTile(
-                            expense: expense,
-                            currency: widget.currency,
-                            hideMoney: widget.hideMoney,
-                            onTap: () => widget.onEditExpense(expense),
-                            onDismissed: () =>
-                                widget.onDismissExpense(expense),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -343,7 +462,7 @@ class _EmptyMonthCard extends StatelessWidget {
         : 'No expenses in ${DateFormatter.monthYear(selectedMonth)}';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
         gradient: tokens.cardGradient,
         borderRadius: BorderRadius.circular(20),
@@ -351,30 +470,29 @@ class _EmptyMonthCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colors.primaryContainer,
-                  tokens.subtleSurface,
-                ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Container(
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tokens.cardBorder),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/images/empty_expenses.jpg',
+                    key: const Key('empty_expenses_artwork'),
+                    cacheWidth: 480,
+                    filterQuality: FilterQuality.low,
+                    fit: BoxFit.cover,
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: colors.primary.withValues(alpha: 0.20),
-              ),
-            ),
-            child: Icon(
-              Icons.receipt_long_rounded,
-              size: 24,
-              color: colors.primary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
@@ -391,13 +509,15 @@ class _EmptyMonthCard extends StatelessWidget {
               height: 1.35,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           FilledButton.icon(
             key: const Key('empty_add_expense_button'),
             onPressed: onAddExpense,
             icon: const Icon(Icons.add_rounded),
             label: const Text(
               'Add expense',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),

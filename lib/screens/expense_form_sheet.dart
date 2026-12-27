@@ -38,7 +38,10 @@ Future<ExpenseFormResult?> showExpenseForm(
     return showDialog<ExpenseFormResult>(
       context: context,
       builder: (dialogContext) {
+        final tokens = PocketThemeTokens.of(dialogContext);
         return Dialog(
+          backgroundColor: tokens.cardGradientTop,
+          surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
@@ -62,6 +65,7 @@ Future<ExpenseFormResult?> showExpenseForm(
 
   return showModalBottomSheet<ExpenseFormResult>(
     context: context,
+    backgroundColor: PocketThemeTokens.of(context).cardGradientTop,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
@@ -261,6 +265,8 @@ class _ExpenseFormContentState extends State<ExpenseFormContent> {
         final theme = Theme.of(confirmContext);
         final tokens = PocketThemeTokens.of(confirmContext);
         return AlertDialog(
+          backgroundColor: tokens.cardGradientTop,
+          surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -508,8 +514,10 @@ class _CategoryPill extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tokens = PocketThemeTokens.of(context);
+    final isDark = brightness == Brightness.dark;
     final accent = category.accentColor(brightness);
     final badge = category.badgeColor(brightness);
+    final selectedFg = Color.lerp(accent, colors.onSurface, isDark ? 0.0 : 0.34)!;
 
     return Semantics(
       selected: isSelected,
@@ -540,7 +548,7 @@ class _CategoryPill extends StatelessWidget {
                 Icon(
                   category.icon,
                   size: 16,
-                  color: isSelected ? accent : colors.onSurfaceVariant,
+                  color: isSelected ? selectedFg : colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -549,7 +557,7 @@ class _CategoryPill extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: isSelected ? accent : colors.onSurface,
+                      color: isSelected ? selectedFg : colors.onSurface,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),

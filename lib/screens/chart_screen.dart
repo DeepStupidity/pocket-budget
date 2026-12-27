@@ -157,10 +157,10 @@ class _ChartScreenState extends State<ChartScreen> {
               orElse: () => null,
             );
 
-    final bottomClearance = math.max(
-      120.0,
-      MediaQuery.paddingOf(context).bottom + 102.0,
-    );
+    final isTabletShell = MediaQuery.sizeOf(context).width >= 600;
+    final bottomClearance = isTabletShell
+        ? math.max(28.0, MediaQuery.paddingOf(context).bottom + 24.0)
+        : math.max(120.0, MediaQuery.paddingOf(context).bottom + 102.0);
 
     final monthSwitcher = Center(
       child: MonthSwitcher(
@@ -190,7 +190,10 @@ class _ChartScreenState extends State<ChartScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isTablet = constraints.maxWidth >= 600.0;
+        final isTablet = constraints.maxWidth >= 510.0;
+        final isCompact = constraints.maxWidth < 640.0;
+        final outerH = isCompact ? 12.0 : 20.0;
+        final colGap = isCompact ? 12.0 : 20.0;
 
         if (breakdown.isEmpty) {
           final emptyCard = _EmptyChartCard(
@@ -200,7 +203,7 @@ class _ChartScreenState extends State<ChartScreen> {
 
           if (isTablet) {
             return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, bottomClearance),
+              padding: EdgeInsets.fromLTRB(outerH, 8, outerH, bottomClearance),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 680),
@@ -254,7 +257,7 @@ class _ChartScreenState extends State<ChartScreen> {
             excludeFromSemantics: true,
             onTap: _clearSelection,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.symmetric(horizontal: outerH),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1120),
@@ -278,7 +281,7 @@ class _ChartScreenState extends State<ChartScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 20),
+                      SizedBox(width: colGap),
                       Expanded(
                         flex: 6,
                         child: ListView.separated(
@@ -625,7 +628,9 @@ class _CenterCategoryReadout extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final accent = item.category.accentColor(theme.brightness);
+    final badgeFg = Color.lerp(accent, colors.onSurface, isDark ? 0.0 : 0.34)!;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -661,7 +666,7 @@ class _CenterCategoryReadout extends StatelessWidget {
           maxLines: 1,
           style: AppTheme.tabularFigures(
             theme.textTheme.labelLarge?.copyWith(
-              color: accent,
+              color: badgeFg,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -695,6 +700,7 @@ class _CategoryBreakdownCard extends StatelessWidget {
     final isDark = brightness == Brightness.dark;
     final accent = item.category.accentColor(brightness);
     final badgeBg = item.category.badgeColor(brightness);
+    final badgeFg = Color.lerp(accent, colors.onSurface, isDark ? 0.0 : 0.34)!;
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -821,7 +827,7 @@ class _CategoryBreakdownCard extends StatelessWidget {
                                     maxLines: 1,
                                     style: AppTheme.tabularFigures(
                                       theme.textTheme.labelSmall?.copyWith(
-                                        color: accent,
+                                        color: badgeFg,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: 0,
                                       ),
@@ -898,30 +904,29 @@ class _EmptyChartCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colors.primaryContainer,
-                  tokens.subtleSurface,
-                ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Container(
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: tokens.cardBorder),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/images/empty_chart.jpg',
+                    key: const Key('empty_chart_artwork'),
+                    cacheWidth: 480,
+                    filterQuality: FilterQuality.low,
+                    fit: BoxFit.cover,
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: colors.primary.withValues(alpha: 0.20),
-              ),
-            ),
-            child: Icon(
-              Icons.donut_large_rounded,
-              size: 28,
-              color: colors.primary,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             'No spending in ${DateFormatter.monthYear(selectedMonth)}',
             textAlign: TextAlign.center,
@@ -945,6 +950,8 @@ class _EmptyChartCard extends StatelessWidget {
             icon: const Icon(Icons.add_rounded),
             label: const Text(
               'Add expense',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),

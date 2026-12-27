@@ -201,9 +201,11 @@ class BudgetBanner extends StatelessWidget {
       );
     }
 
+    final isDark = theme.brightness == Brightness.dark;
     final Color surfaceColor;
     final Color borderColor;
     final Color accentColor;
+    final Color foregroundColor;
     final Color trackColor;
     final Color pillBackground;
     final IconData statusIcon;
@@ -213,6 +215,7 @@ class BudgetBanner extends StatelessWidget {
         surfaceColor = tokens.cardGradientTop;
         borderColor = tokens.cardBorder;
         accentColor = colors.primary;
+        foregroundColor = colors.onSurface;
         trackColor = tokens.subtleSurface;
         pillBackground = colors.primaryContainer;
         statusIcon = Icons.track_changes_rounded;
@@ -220,6 +223,8 @@ class BudgetBanner extends StatelessWidget {
         surfaceColor = tokens.warningSurface;
         borderColor = tokens.warningColor.withValues(alpha: 0.45);
         accentColor = tokens.warningColor;
+        foregroundColor =
+            isDark ? tokens.warningColor : const Color(0xFF92400E);
         trackColor = tokens.warningColor.withValues(alpha: 0.18);
         pillBackground = tokens.warningColor.withValues(alpha: 0.16);
         statusIcon = Icons.warning_amber_rounded;
@@ -227,6 +232,8 @@ class BudgetBanner extends StatelessWidget {
         surfaceColor = tokens.dangerSurface;
         borderColor = tokens.dangerColor.withValues(alpha: 0.45);
         accentColor = tokens.dangerColor;
+        foregroundColor =
+            isDark ? tokens.dangerColor : const Color(0xFFB91C1C);
         trackColor = tokens.dangerColor.withValues(alpha: 0.18);
         pillBackground = tokens.dangerColor.withValues(alpha: 0.16);
         statusIcon = Icons.error_outline_rounded;
@@ -234,6 +241,7 @@ class BudgetBanner extends StatelessWidget {
         surfaceColor = tokens.cardGradientTop;
         borderColor = tokens.cardBorder;
         accentColor = colors.primary;
+        foregroundColor = colors.onSurface;
         trackColor = tokens.subtleSurface;
         pillBackground = colors.primaryContainer;
         statusIcon = Icons.account_balance_wallet_outlined;
@@ -322,7 +330,9 @@ class BudgetBanner extends StatelessWidget {
                       child: Icon(
                         statusIcon,
                         size: 18,
-                        color: accentColor,
+                        color: summary.level == BudgetLevel.onTrack
+                            ? accentColor
+                            : foregroundColor,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -334,9 +344,7 @@ class BudgetBanner extends StatelessWidget {
                           style: AppTheme.tabularFigures(
                             theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: summary.level == BudgetLevel.onTrack
-                                  ? colors.onSurface
-                                  : accentColor,
+                              color: foregroundColor,
                             ),
                           ),
                         ),

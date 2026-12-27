@@ -90,6 +90,11 @@ void main() {
   testWidgets(
     'pre-selected USD transitions past splash to HomeShell, swipes tabs with PageView, and toggles dark theme',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final repo = FakeSettingsRepository(
         initial: const AppSettings(currency: AppCurrency.usd),
       );
@@ -968,6 +973,11 @@ void main() {
     testWidgets(
       'editing an expense while hideMoney is true hides existing amount until tapped and keeps typing visible',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -1080,6 +1090,11 @@ void main() {
     testWidgets(
       'validates IQD integer-only and USD up to 2 decimal cents, rejecting <= 0',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
 
         // IQD validation
@@ -1186,6 +1201,11 @@ void main() {
     testWidgets(
       'date picker disallows future dates and earlier-month saves show Saved to Month Year message',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -1422,21 +1442,49 @@ void main() {
 
           expect(tester.takeException(), isNull);
 
-          // FAB sits strictly above FloatingNavBar with zero overlap.
-          final fabRect = tester.getRect(
-            find.byKey(const Key('add_expense_fab')),
-          );
-          final navRect = tester.getRect(find.byType(FloatingNavBar));
-          expect(fabRect.bottom, lessThanOrEqualTo(navRect.top));
-
           if (viewport.expectTablet) {
+            expect(
+              find.byKey(const Key('adaptive_navigation_rail')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(const Key('rail_add_expense_button')),
+              findsOneWidget,
+            );
+            expect(find.byKey(const Key('rail_destination_0')), findsOneWidget);
+            expect(find.byKey(const Key('rail_destination_1')), findsOneWidget);
+            expect(find.byKey(const Key('rail_destination_2')), findsOneWidget);
+            expect(find.byType(FloatingNavBar), findsNothing);
+            expect(find.byKey(const Key('add_expense_fab')), findsNothing);
+
+            final rail = tester.widget<NavigationRail>(
+              find.byKey(const Key('adaptive_navigation_rail')),
+            );
+            expect(rail.extended, viewport.size.width >= 960);
+
             final heroWidth = tester.getSize(find.byType(GlowCard)).width;
             expect(heroWidth, lessThanOrEqualTo(720.0));
-          }
 
-          // Open Add Expense form and verify adaptive container.
-          await tester.tap(find.byKey(const Key('add_expense_fab')));
-          await tester.pumpAndSettle();
+            await tester.tap(find.byKey(const Key('rail_add_expense_button')));
+            await tester.pumpAndSettle();
+          } else {
+            expect(find.byType(FloatingNavBar), findsOneWidget);
+            expect(
+              find.byKey(const Key('adaptive_navigation_rail')),
+              findsNothing,
+            );
+
+            // FAB sits strictly above FloatingNavBar with zero overlap.
+            final fabRect = tester.getRect(
+              find.byKey(const Key('add_expense_fab')),
+            );
+            final navRect = tester.getRect(find.byType(FloatingNavBar));
+            expect(fabRect.bottom, lessThanOrEqualTo(navRect.top));
+
+            // Open Add Expense form and verify adaptive container.
+            await tester.tap(find.byKey(const Key('add_expense_fab')));
+            await tester.pumpAndSettle();
+          }
 
           expect(tester.takeException(), isNull);
           expect(find.byKey(const Key('expense_form_content')), findsOneWidget);
@@ -1556,6 +1604,11 @@ void main() {
     testWidgets(
       'HomeShell PageView drag updates FloatingNavBar without rebuilding HomeShell or HomeScreen',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -1982,6 +2035,11 @@ void main() {
     testWidgets(
       'cross-month save shows Saved to <Month Year> with View action and never leaks money when hideMoney is true',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -3087,6 +3145,11 @@ void main() {
     testWidgets(
       'Privacy Eye masks budget across BudgetBanner (keeping % used), SettingsScreen, and BudgetEditorSheet until tapped',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -3345,6 +3408,11 @@ void main() {
     testWidgets(
       'threshold warning snackbars never leak monetary amounts when hideMoney is true and update live on Privacy Eye toggle',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -3448,6 +3516,11 @@ void main() {
     testWidgets(
       'Chart tab renders RepaintBoundary-wrapped PieChart (no Opacity), center total, and sorted breakdown rows',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -3582,6 +3655,11 @@ void main() {
     testWidgets(
       'tapping breakdown rows, PieChart slices, donut center, and card background selects and deselects in sync',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -3716,6 +3794,8 @@ void main() {
           find.byKey(const ValueKey<String>('chart_center_selected_food')),
           findsOneWidget,
         );
+        await tester.ensureVisible(donutCard);
+        await tester.pumpAndSettle();
         await tester.tapAt(
           tester.getTopLeft(donutCard) + const Offset(12, 12),
         );
@@ -3730,6 +3810,11 @@ void main() {
     testWidgets(
       'Privacy Eye masks donut center total, selected category amount, and row amounts while keeping percentages visible and updating live',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -3869,6 +3954,11 @@ void main() {
     testWidgets(
       'MonthSwitcher prev/next and calendar picker sync selectedMonth with Home, clear selection, and show empty state CTA',
       (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         final fixedNow = DateTime(2026, 4, 15, 12, 0);
         final settingsController = SettingsController(
           repository: FakeSettingsRepository(
@@ -4165,7 +4255,21 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.tap(find.byKey(const Key('nav_tab_1')));
+          expect(
+            find.byKey(const Key('adaptive_navigation_rail')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('rail_add_expense_button')),
+            findsOneWidget,
+          );
+          expect(find.byKey(const Key('rail_destination_0')), findsOneWidget);
+          expect(find.byKey(const Key('rail_destination_1')), findsOneWidget);
+          expect(find.byKey(const Key('rail_destination_2')), findsOneWidget);
+          expect(find.byType(FloatingNavBar), findsNothing);
+          expect(find.byKey(const Key('add_expense_fab')), findsNothing);
+
+          await tester.tap(find.byKey(const Key('rail_destination_1')));
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);

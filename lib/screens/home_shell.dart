@@ -66,11 +66,12 @@ class _HomeShellState extends State<HomeShell> {
     'Preferences & appearance',
   ];
 
-  late final PageController _pageController;
+  late PageController _pageController;
   final ValueNotifier<double> _pagePosition = ValueNotifier<double>(0.0);
   ExpenseController? _fallbackExpenseController;
   int _currentIndex = 0;
   bool _isAnimatingToTab = false;
+  bool? _wasTablet;
 
   ExpenseController get _effectiveExpenseController =>
       widget.expenseController ?? _fallbackExpenseController!;
@@ -86,6 +87,21 @@ class _HomeShellState extends State<HomeShell> {
         repository: _InMemoryExpenseRepository(),
         clock: widget.clock,
       );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isTablet = MediaQuery.sizeOf(context).width >= 600;
+    final wasTablet = _wasTablet;
+    _wasTablet = isTablet;
+    if (wasTablet == true && !isTablet) {
+      _pageController.removeListener(_handlePageScroll);
+      _pageController.dispose();
+      _pageController = PageController(initialPage: _currentIndex)
+        ..addListener(_handlePageScroll);
+      _pagePosition.value = _currentIndex.toDouble();
     }
   }
 
@@ -122,6 +138,15 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _selectTab(int index) async {
+    final isTablet = MediaQuery.sizeOf(context).width >= 600;
+    if (isTablet) {
+      if (index == _currentIndex) return;
+      HapticFeedback.selectionClick();
+      setState(() => _currentIndex = index);
+      _pagePosition.value = index.toDouble();
+      return;
+    }
+
     if (index == _currentIndex && (_pagePosition.value - index).abs() < 0.01) {
       return;
     }
@@ -129,6 +154,10 @@ class _HomeShellState extends State<HomeShell> {
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     setState(() => _currentIndex = index);
+    if (!_pageController.hasClients) {
+      _pagePosition.value = index.toDouble();
+      return;
+    }
     if (disableAnimations) {
       _pageController.jumpToPage(index);
       _pagePosition.value = index.toDouble();
@@ -331,12 +360,138 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  Widget _buildActivePage({
+    required AppCurrency currency,
+    required bool hideMoney,
+    bool withTabKey = false,
+  }) {
+    return switch (_currentIndex) {
+      0 => HomeScreen(
+          key: withTabKey ? const ValueKey<int>(0) : null,
+          currency: currency,
+          hideMoney: hideMoney,
+          expenseController: _effectiveExpenseController,
+          onAddExpense: () => _openExpenseForm(),
+          onEditExpense: (expense) => _openExpenseForm(initialExpense: expense),
+          onDismissExpense: _handleSwipeDismiss,
+          monthlyBudgetMinor: widget.settingsController.monthlyBudgetMinor,
+          onEditBudget: () => showBudgetEditor(
+            context,
+            currency: currency,
+            settingsController: widget.settingsController,
+          ),
+        ),
+      1 => ChartScreen(
+          key: withTabKey ? const ValueKey<int>(1) : null,
+          settingsController: widget.settingsController,
+          expenseController: _effectiveExpenseController,
+          onAddExpense: () => _openExpenseForm(),
+        ),
+      _ => SettingsScreen(
+          key: withTabKey ? const ValueKey<int>(2) : null,
+          settingsController: widget.settingsController,
+        ),
+    };
+  }
+
+  Widget _buildRailLeading(
+    BuildContext context, {
+    required bool isWideTablet,
+    required PocketThemeTokens tokens,
+    required ColorScheme colors,
+    required bool isDark,
+  }) {
+    final addShadow = BoxShadow(
+      color: tokens.glowAccent.withValues(alpha: isDark ? 0.24 : 0.26),
+      blurRadius: 16,
+      spreadRadius: -2,
+      offset: const Offset(0, 5),
+    );
+
+    final Widget addCta = isWideTablet
+        ? SizedBox(
+            width: 176,
+            height: 48,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [addShadow],
+              ),
+              child: FilledButton.icon(
+                key: const Key('rail_add_expense_button'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: () => _openExpenseForm(),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text(
+                  'Add',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          )
+        : SizedBox(
+            width: 48,
+            height: 48,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [addShadow],
+              ),
+              child: IconButton.filled(
+                key: const Key('rail_add_expense_button'),
+                tooltip: 'Add expense',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                onPressed: () => _openExpenseForm(),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ),
+          );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const BrandEmblem(
+            key: Key('home_header_emblem'),
+            size: 42,
+            glowOpacity: 0.22,
+          ),
+          const SizedBox(height: 14),
+          addCta,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tokens = PocketThemeTokens.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final width = MediaQuery.sizeOf(context).width;
+    final isTablet = width >= 600;
+    final isWideTablet = width >= 960;
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return ListenableBuilder(
       listenable: widget.settingsController,
@@ -344,8 +499,20 @@ class _HomeShellState extends State<HomeShell> {
         final currency = widget.settingsController.currency!;
         final hideMoney = widget.settingsController.hideMoney;
 
+        final Widget header = _ShellHeader(
+          title: _titles[_currentIndex],
+          subtitle: _subtitles[_currentIndex],
+          currency: currency,
+          hideMoney: hideMoney,
+          showEmblem: !isTablet,
+          onToggleHideMoney: () {
+            HapticFeedback.selectionClick();
+            widget.settingsController.toggleHideMoney();
+          },
+        );
+
         return Scaffold(
-          extendBody: true,
+          extendBody: !isTablet,
           body: DecoratedBox(
             decoration: BoxDecoration(gradient: tokens.canvasGradient),
             child: Stack(
@@ -369,62 +536,168 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ),
                 ),
-                SafeArea(
-                  bottom: false,
-                  child: Column(
+                if (isTablet)
+                  Row(
                     children: [
-                      _ShellHeader(
-                        title: _titles[_currentIndex],
-                        subtitle: _subtitles[_currentIndex],
-                        currency: currency,
-                        hideMoney: hideMoney,
-                        onToggleHideMoney: () {
-                          HapticFeedback.selectionClick();
-                          widget.settingsController.toggleHideMoney();
-                        },
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: tokens.cardGradient,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isWideTablet ? 280 : 80,
+                          ),
+                          child: NavigationRail(
+                            key: const Key('adaptive_navigation_rail'),
+                            scrollable: true,
+                            extended: isWideTablet,
+                            labelType: isWideTablet
+                                ? NavigationRailLabelType.none
+                                : NavigationRailLabelType.all,
+                            minWidth: isWideTablet ? 80 : 72,
+                            minExtendedWidth: 208,
+                            backgroundColor: Colors.transparent,
+                            indicatorColor: colors.primaryContainer,
+                            selectedIconTheme: IconThemeData(
+                              color: colors.onPrimaryContainer,
+                            ),
+                            unselectedIconTheme: IconThemeData(
+                              color: colors.onSurfaceVariant,
+                            ),
+                            selectedLabelTextStyle:
+                                theme.textTheme.labelLarge?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            unselectedLabelTextStyle:
+                                theme.textTheme.labelMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            selectedIndex: _currentIndex,
+                            onDestinationSelected: _selectTab,
+                            leading: _buildRailLeading(
+                              context,
+                              isWideTablet: isWideTablet,
+                              tokens: tokens,
+                              colors: colors,
+                              isDark: isDark,
+                            ),
+                            destinations: [
+                              for (var i = 0; i < _navItems.length; i++)
+                                NavigationRailDestination(
+                                  icon: Icon(_navItems[i].icon),
+                                  selectedIcon: Icon(_navItems[i].selectedIcon),
+                                  label: isWideTablet
+                                      ? Text(
+                                          _navItems[i].label,
+                                          key: Key('rail_destination_$i'),
+                                        )
+                                      : ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 68,
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              _navItems[i].label,
+                                              key: Key('rail_destination_$i'),
+                                              maxLines: 1,
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: tokens.cardBorder,
                       ),
                       Expanded(
-                        child: PageView(
-                          key: const Key('home_shell_page_view'),
-                          controller: _pageController,
-                          physics: const BouncingScrollPhysics(),
-                          onPageChanged: _handlePageChanged,
-                          children: [
-                            HomeScreen(
-                              currency: currency,
-                              hideMoney: hideMoney,
-                              expenseController: _effectiveExpenseController,
-                              onAddExpense: () => _openExpenseForm(),
-                              onEditExpense: (expense) =>
-                                  _openExpenseForm(initialExpense: expense),
-                              onDismissExpense: _handleSwipeDismiss,
-                              monthlyBudgetMinor:
-                                  widget.settingsController.monthlyBudgetMinor,
-                              onEditBudget: () => showBudgetEditor(
-                                context,
-                                currency: currency,
-                                settingsController: widget.settingsController,
+                        child: SafeArea(
+                          left: false,
+                          bottom: false,
+                          child: Column(
+                            children: [
+                              header,
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: disableAnimations
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 220),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) {
+                                    if (disableAnimations) return child;
+                                    return FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    );
+                                  },
+                                  child: _buildActivePage(
+                                    currency: currency,
+                                    hideMoney: hideMoney,
+                                    withTabKey: true,
+                                  ),
+                                ),
                               ),
-                            ),
-                            ChartScreen(
-                              settingsController: widget.settingsController,
-                              expenseController: _effectiveExpenseController,
-                              onAddExpense: () => _openExpenseForm(),
-                            ),
-                            SettingsScreen(
-                              settingsController: widget.settingsController,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
+                  )
+                else
+                  SafeArea(
+                    bottom: false,
+                    child: Column(
+                      children: [
+                        header,
+                        Expanded(
+                          child: PageView(
+                            key: const Key('home_shell_page_view'),
+                            controller: _pageController,
+                            physics: const BouncingScrollPhysics(),
+                            onPageChanged: _handlePageChanged,
+                            children: [
+                              HomeScreen(
+                                currency: currency,
+                                hideMoney: hideMoney,
+                                expenseController: _effectiveExpenseController,
+                                onAddExpense: () => _openExpenseForm(),
+                                onEditExpense: (expense) =>
+                                    _openExpenseForm(initialExpense: expense),
+                                onDismissExpense: _handleSwipeDismiss,
+                                monthlyBudgetMinor:
+                                    widget.settingsController.monthlyBudgetMinor,
+                                onEditBudget: () => showBudgetEditor(
+                                  context,
+                                  currency: currency,
+                                  settingsController: widget.settingsController,
+                                ),
+                              ),
+                              ChartScreen(
+                                settingsController: widget.settingsController,
+                                expenseController: _effectiveExpenseController,
+                                onAddExpense: () => _openExpenseForm(),
+                              ),
+                              SettingsScreen(
+                                settingsController: widget.settingsController,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          floatingActionButton: _currentIndex == 0
+          floatingActionButton: !isTablet && _currentIndex == 0
               ? DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
@@ -456,12 +729,14 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 )
               : null,
-          bottomNavigationBar: FloatingNavBar(
-            items: _navItems,
-            selectedIndex: _currentIndex,
-            pagePositionListenable: _pagePosition,
-            onItemSelected: _selectTab,
-          ),
+          bottomNavigationBar: isTablet
+              ? null
+              : FloatingNavBar(
+                  items: _navItems,
+                  selectedIndex: _currentIndex,
+                  pagePositionListenable: _pagePosition,
+                  onItemSelected: _selectTab,
+                ),
         );
       },
     );
@@ -474,6 +749,7 @@ class _ShellHeader extends StatelessWidget {
     required this.subtitle,
     required this.currency,
     required this.hideMoney,
+    required this.showEmblem,
     required this.onToggleHideMoney,
   });
 
@@ -481,6 +757,7 @@ class _ShellHeader extends StatelessWidget {
   final String subtitle;
   final AppCurrency currency;
   final bool hideMoney;
+  final bool showEmblem;
   final VoidCallback onToggleHideMoney;
 
   @override
@@ -495,12 +772,14 @@ class _ShellHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Row(
         children: [
-          const BrandEmblem(
-            key: Key('home_header_emblem'),
-            size: 40,
-            glowOpacity: 0.22,
-          ),
-          const SizedBox(width: 10),
+          if (showEmblem) ...[
+            const BrandEmblem(
+              key: Key('home_header_emblem'),
+              size: 40,
+              glowOpacity: 0.22,
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: AnimatedSwitcher(
               duration: disableAnimations

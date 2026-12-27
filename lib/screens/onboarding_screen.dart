@@ -72,120 +72,135 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 builder: (context, constraints) {
                   return SingleChildScrollView(
                     child: ConstrainedBox(
-                      constraints:
-                          BoxConstraints(minHeight: constraints.maxHeight),
-                      child: IntrinsicHeight(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Spacer(),
-                              const Center(
-                                child: BrandEmblem(
-                                  size: 82,
-                                  glowOpacity: 0.26,
-                                ),
-                              ),
-                              const SizedBox(height: 22),
-                              StaggeredEntrance(
-                                index: 0,
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      'Pocket Budget',
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.headlineMedium
-                                          ?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.6,
-                                      ),
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                        minWidth: constraints.maxWidth,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: 480,
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: IntrinsicHeight(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Spacer(),
+                                  const Center(
+                                    child: BrandEmblem(
+                                      size: 82,
+                                      glowOpacity: 0.26,
                                     ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Simple offline expense tracking.\nNo login, no ads — all data stays on your phone.',
-                                      textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 22),
+                                  StaggeredEntrance(
+                                    index: 0,
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          'Pocket Budget',
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.headlineMedium
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.6,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Simple offline expense tracking.\nNo login, no ads — all data stays on your phone.',
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 36),
+                                  StaggeredEntrance(
+                                    index: 1,
+                                    child: Text(
+                                      'Choose your currency',
                                       style:
-                                          theme.textTheme.bodyMedium?.copyWith(
-                                        color: colors.onSurfaceVariant,
-                                        height: 1.45,
+                                          theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 36),
-                              StaggeredEntrance(
-                                index: 1,
-                                child: Text(
-                                  'Choose your currency',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
                                   ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              for (var i = 0;
-                                  i < AppCurrency.values.length;
-                                  i++) ...[
-                                StaggeredEntrance(
-                                  index: i + 2,
-                                  child: _CurrencyOptionCard(
-                                    currency: AppCurrency.values[i],
-                                    isSelected:
-                                        _selected == AppCurrency.values[i],
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(
-                                        () => _selected = AppCurrency.values[i],
-                                      );
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                              ],
-                              const SizedBox(height: 4),
-                              StaggeredEntrance(
-                                index: 4,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      Icons.info_outline_rounded,
-                                      size: 18,
-                                      color: colors.onSurfaceVariant,
+                                  const SizedBox(height: 12),
+                                  for (var i = 0;
+                                      i < AppCurrency.values.length;
+                                      i++) ...[
+                                    StaggeredEntrance(
+                                      index: i + 2,
+                                      child: _CurrencyOptionCard(
+                                        currency: AppCurrency.values[i],
+                                        isSelected:
+                                            _selected == AppCurrency.values[i],
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          setState(
+                                            () =>
+                                                _selected = AppCurrency.values[i],
+                                          );
+                                        },
+                                      ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'One currency is set per install with no automatic conversion.',
-                                        style:
-                                            theme.textTheme.bodySmall?.copyWith(
+                                    const SizedBox(height: 12),
+                                  ],
+                                  const SizedBox(height: 4),
+                                  StaggeredEntrance(
+                                    index: 4,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 18,
                                           color: colors.onSurfaceVariant,
                                         ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Spacer(flex: 2),
-                              const SizedBox(height: 16),
-                              FilledButton(
-                                key: const Key('onboarding_continue_button'),
-                                onPressed: _selected == null || _isSaving
-                                    ? null
-                                    : _confirmSelection,
-                                child: _isSaving
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'One currency is set per install with no automatic conversion.',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          ),
                                         ),
-                                      )
-                                    : const Text('Continue'),
+                                      ],
+                                    ),
+                                  ),
+                                  const Spacer(flex: 2),
+                                  const SizedBox(height: 16),
+                                  FilledButton(
+                                    key: const Key(
+                                      'onboarding_continue_button',
+                                    ),
+                                    onPressed: _selected == null || _isSaving
+                                        ? null
+                                        : _confirmSelection,
+                                    child: _isSaving
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Text('Continue'),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
