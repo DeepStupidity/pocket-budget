@@ -19,9 +19,9 @@
 
 <p align="center">
   <a href="https://deepstupidity.github.io/pocket-budget/"><strong>Live Portfolio Showcase</strong></a> •
+  <a href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget_Launch_40s.mp4"><strong>Watch 40s Launch Film (1080p60)</strong></a> •
   <a href="https://github.com/DeepStupidity/pocket-budget/releases/latest"><strong>Download Android APK (v1.0.0)</strong></a> •
-  <a href="#architecture--folder-structure"><strong>Architecture</strong></a> •
-  <a href="#key-engineering-highlights"><strong>Engineering Decisions</strong></a>
+  <a href="#architecture--folder-structure"><strong>Architecture</strong></a>
 </p>
 
 ---
