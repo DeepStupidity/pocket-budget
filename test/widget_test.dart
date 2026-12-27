@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pocket_budget/app.dart';
@@ -5,6 +6,7 @@ import 'package:pocket_budget/models/app_settings.dart';
 import 'package:pocket_budget/models/budget_status.dart';
 import 'package:pocket_budget/models/expense.dart';
 import 'package:pocket_budget/models/expense_category.dart';
+import 'package:pocket_budget/screens/chart_screen.dart';
 import 'package:pocket_budget/screens/expense_form_sheet.dart';
 import 'package:pocket_budget/screens/home_screen.dart';
 import 'package:pocket_budget/screens/home_shell.dart';
@@ -3438,6 +3440,791 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining(r'$'), findsNothing);
+      },
+    );
+  });
+
+  group('Phase 5: Interactive ChartScreen & Category Breakdown', () {
+    testWidgets(
+      'Chart tab renders RepaintBoundary-wrapped PieChart (no Opacity), center total, and sorted breakdown rows',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(currency: AppCurrency.usd),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 1000,
+                category: ExpenseCategory.transport,
+                date: DateTime(2026, 4, 5),
+                note: 'Bus',
+              ),
+              Expense(
+                id: 2,
+                amountMinor: 1200,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 4, 6),
+                note: 'Lunch',
+              ),
+              Expense(
+                id: 3,
+                amountMinor: 1800,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 4, 7),
+                note: 'Dinner',
+              ),
+              Expense(
+                id: 4,
+                amountMinor: 6000,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 4, 8),
+                note: 'Electricity',
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_1')));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ChartScreen), findsOneWidget);
+        expect(find.text('Spending Chart'), findsOneWidget);
+
+        final pieFinder = find.byType(PieChart);
+        expect(pieFinder, findsOneWidget);
+        expect(
+          find.ancestor(of: pieFinder, matching: find.byType(RepaintBoundary)),
+          findsWidgets,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ChartScreen),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
+
+        // Donut center shows month total & total expense count.
+        final donutCard = find.byKey(const Key('chart_donut_card'));
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_total')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('Total')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text(r'$100.00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('4 expenses')),
+          findsOneWidget,
+        );
+
+        // Category rows are sorted descending by totalMinor: bills -> food -> transport.
+        final billsRow = find.byKey(const Key('chart_category_row_bills'));
+        final foodRow = find.byKey(const Key('chart_category_row_food'));
+        final transportRow = find.byKey(
+          const Key('chart_category_row_transport'),
+        );
+        expect(billsRow, findsOneWidget);
+        expect(foodRow, findsOneWidget);
+        expect(transportRow, findsOneWidget);
+
+        expect(
+          tester.getTopLeft(billsRow).dy,
+          lessThan(tester.getTopLeft(foodRow).dy),
+        );
+        expect(
+          tester.getTopLeft(foodRow).dy,
+          lessThan(tester.getTopLeft(transportRow).dy),
+        );
+
+        expect(
+          find.descendant(of: billsRow, matching: find.text('60%')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: foodRow, matching: find.text('30%')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: transportRow, matching: find.text('10%')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'tapping breakdown rows, PieChart slices, donut center, and card background selects and deselects in sync',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(currency: AppCurrency.usd),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 6000,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 4, 2),
+              ),
+              Expense(
+                id: 2,
+                amountMinor: 3000,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 4, 3),
+              ),
+              Expense(
+                id: 3,
+                amountMinor: 1000,
+                category: ExpenseCategory.transport,
+                date: DateTime(2026, 4, 4),
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_1')));
+        await tester.pumpAndSettle();
+
+        final donutCard = find.byKey(const Key('chart_donut_card'));
+        final foodRow = find.byKey(const Key('chart_category_row_food'));
+
+        // 1. Tap breakdown row -> selects category and updates donut center.
+        await tester.ensureVisible(foodRow);
+        await tester.pumpAndSettle();
+        await tester.tap(foodRow);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_selected_food')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('Food')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text(r'$30.00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('30%')),
+          findsOneWidget,
+        );
+
+        // 2. Tap same breakdown row again -> resets to month total.
+        await tester.tap(foodRow);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_total')),
+          findsOneWidget,
+        );
+
+        // 3. Tap PieChart slice (bills is 60% starting at -90 deg, so 3 o'clock is inside bills).
+        final pieFinder = find.byType(PieChart);
+        final pieCenter = tester.getCenter(pieFinder);
+        final pieSize = tester.getSize(pieFinder);
+        final billsSlicePoint = pieCenter + Offset(pieSize.width * 0.37, 0);
+
+        await tester.tapAt(billsSlicePoint);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_selected_bills')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('Bills')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('60%')),
+          findsOneWidget,
+        );
+
+        // 4. Tap same PieChart slice again -> deselects back to month total.
+        await tester.tapAt(billsSlicePoint);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_total')),
+          findsOneWidget,
+        );
+
+        // 5. Select row then tap empty donut center -> resets to month total.
+        await tester.tap(foodRow);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_selected_food')),
+          findsOneWidget,
+        );
+        await tester.tapAt(pieCenter);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_total')),
+          findsOneWidget,
+        );
+
+        // 6. Select row then tap empty card background -> resets to month total.
+        await tester.tap(foodRow);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_selected_food')),
+          findsOneWidget,
+        );
+        await tester.tapAt(
+          tester.getTopLeft(donutCard) + const Offset(12, 12),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_total')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Privacy Eye masks donut center total, selected category amount, and row amounts while keeping percentages visible and updating live',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(
+              currency: AppCurrency.usd,
+              hideMoney: true,
+            ),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 6000,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 4, 2),
+              ),
+              Expense(
+                id: 2,
+                amountMinor: 4000,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 4, 3),
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_1')));
+        await tester.pumpAndSettle();
+
+        final chartFinder = find.byType(ChartScreen);
+        final donutCard = find.byKey(const Key('chart_donut_card'));
+        final billsRow = find.byKey(const Key('chart_category_row_bills'));
+        final foodRow = find.byKey(const Key('chart_category_row_food'));
+
+        // All amounts masked, percentages remain visible.
+        expect(
+          find.descendant(of: chartFinder, matching: find.textContaining(r'$')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: donutCard,
+            matching: find.text(MoneyFormatter.maskedPlaceholder),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: billsRow,
+            matching: find.text(MoneyFormatter.maskedPlaceholder),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: billsRow, matching: find.text('60%')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: foodRow,
+            matching: find.text(MoneyFormatter.maskedPlaceholder),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: foodRow, matching: find.text('40%')),
+          findsOneWidget,
+        );
+
+        // Selecting a category masks its center amount while preserving % share.
+        await tester.tap(billsRow);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: donutCard, matching: find.text('Bills')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: donutCard,
+            matching: find.text(MoneyFormatter.maskedPlaceholder),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('60%')),
+          findsOneWidget,
+        );
+
+        // Toggling Privacy Eye OFF reveals amounts live.
+        await tester.tap(find.byKey(const Key('privacy_eye_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: donutCard, matching: find.text(r'$60.00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: billsRow, matching: find.text(r'$60.00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: foodRow, matching: find.text(r'$40.00')),
+          findsOneWidget,
+        );
+
+        // Toggling Privacy Eye back ON masks amounts live again.
+        await tester.tap(find.byKey(const Key('privacy_eye_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: chartFinder, matching: find.textContaining(r'$')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: donutCard, matching: find.text('60%')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'MonthSwitcher prev/next and calendar picker sync selectedMonth with Home, clear selection, and show empty state CTA',
+      (tester) async {
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(currency: AppCurrency.usd),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 5000,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 4, 8),
+              ),
+              Expense(
+                id: 2,
+                amountMinor: 2500,
+                category: ExpenseCategory.transport,
+                date: DateTime(2026, 2, 10),
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HomeShell(
+              settingsController: settingsController,
+              expenseController: expenseController,
+              clock: () => fixedNow,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate to Chart and select a category.
+        await tester.tap(find.byKey(const Key('nav_tab_1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('chart_category_row_bills')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_selected_bills')),
+          findsOneWidget,
+        );
+
+        final chartSwitcher = find.byKey(const Key('chart_month_switcher'));
+        final prevBtn = find.descendant(
+          of: chartSwitcher,
+          matching: find.byKey(const Key('month_prev_button')),
+        );
+        final nextBtn = find.descendant(
+          of: chartSwitcher,
+          matching: find.byKey(const Key('month_next_button')),
+        );
+        final pickerTrigger = find.descendant(
+          of: chartSwitcher,
+          matching: find.byKey(const Key('month_picker_trigger')),
+        );
+
+        // Switch to March 2026 (empty month) -> clears selection & renders empty state.
+        await tester.tap(prevBtn);
+        await tester.pumpAndSettle();
+
+        expect(expenseController.selectedMonth, DateTime(2026, 3));
+        expect(
+          find.byKey(const ValueKey<String>('chart_center_selected_bills')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('chart_empty_state')), findsOneWidget);
+        expect(find.text('No spending in March 2026'), findsOneWidget);
+        expect(
+          find.byKey(const Key('chart_empty_add_expense_button')),
+          findsOneWidget,
+        );
+        expect(find.text('Add expense'), findsOneWidget);
+
+        // Switch back to Home tab -> Home shows synced March 2026.
+        await tester.tap(find.byKey(const Key('nav_tab_0')));
+        await tester.pumpAndSettle();
+        expect(find.text('March 2026'), findsOneWidget);
+
+        // Return to Chart and verify empty-state CTA opens ExpenseFormContent.
+        await tester.tap(find.byKey(const Key('nav_tab_1')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('chart_empty_add_expense_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ExpenseFormContent), findsOneWidget);
+        expect(find.text('Add Expense'), findsOneWidget);
+        Navigator.of(
+          tester.element(find.byType(ExpenseFormContent)),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        // Use calendar picker on Chart to jump to February 2026.
+        await tester.tap(pickerTrigger);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('calendar_prev_month')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('10'));
+        await tester.pumpAndSettle();
+
+        expect(expenseController.selectedMonth, DateTime(2026, 2));
+        expect(
+          find.byKey(const Key('chart_category_row_transport')),
+          findsOneWidget,
+        );
+
+        // Use next button to return to March 2026 empty state.
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+        expect(expenseController.selectedMonth, DateTime(2026, 3));
+        expect(find.text('No spending in March 2026'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'multi-billion IQD and multi-million USD totals render without RenderFlex overflow on 320x480 at 1.3x text scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 480);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+
+        for (final variant in <({
+          AppCurrency currency,
+          int billsMinor,
+          int foodMinor,
+          String expectedTotal,
+          String expectedBills,
+        })>[
+          (
+            currency: AppCurrency.iqd,
+            billsMinor: 120000000000,
+            foodMinor: 35000000000,
+            expectedTotal: '155,000,000,000 IQD',
+            expectedBills: '120,000,000,000 IQD',
+          ),
+          (
+            currency: AppCurrency.usd,
+            billsMinor: 1234567890,
+            foodMinor: 200000000,
+            expectedTotal: r'$14,345,678.90',
+            expectedBills: r'$12,345,678.90',
+          ),
+        ]) {
+          final settingsController = SettingsController(
+            repository: FakeSettingsRepository(
+              initial: AppSettings(currency: variant.currency),
+            ),
+          );
+          await settingsController.load();
+
+          final expenseController = ExpenseController(
+            repository: FakeExpenseRepository(
+              initialExpenses: <Expense>[
+                Expense(
+                  id: 1,
+                  amountMinor: variant.billsMinor,
+                  category: ExpenseCategory.bills,
+                  date: fixedNow,
+                ),
+                Expense(
+                  id: 2,
+                  amountMinor: variant.foodMinor,
+                  category: ExpenseCategory.food,
+                  date: fixedNow,
+                ),
+              ],
+            ),
+            now: () => fixedNow,
+          );
+          await expenseController.load();
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(320, 480),
+                  textScaler: TextScaler.linear(1.3),
+                ),
+                child: HomeShell(
+                  key: ValueKey<AppCurrency>(variant.currency),
+                  settingsController: settingsController,
+                  expenseController: expenseController,
+                  clock: () => fixedNow,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('nav_tab_1')));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text(variant.expectedTotal), findsOneWidget);
+
+          final billsRow = find.byKey(const Key('chart_category_row_bills'));
+          await tester.scrollUntilVisible(
+            billsRow,
+            120,
+            scrollable: find.descendant(
+              of: find.byType(ChartScreen),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.descendant(
+              of: billsRow,
+              matching: find.text(variant.expectedBills),
+            ),
+            findsOneWidget,
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'tablet portrait (840x1024) and landscape (1024x768), dark mode, and disableAnimations settle cleanly with zero overflow',
+      (tester) async {
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final fixedNow = DateTime(2026, 4, 15, 12, 0);
+        final settingsController = SettingsController(
+          repository: FakeSettingsRepository(
+            initial: const AppSettings(
+              currency: AppCurrency.usd,
+              themeMode: ThemeMode.dark,
+            ),
+          ),
+        );
+        await settingsController.load();
+
+        final expenseController = ExpenseController(
+          repository: FakeExpenseRepository(
+            initialExpenses: <Expense>[
+              Expense(
+                id: 1,
+                amountMinor: 7000,
+                category: ExpenseCategory.bills,
+                date: DateTime(2026, 4, 4),
+              ),
+              Expense(
+                id: 2,
+                amountMinor: 3000,
+                category: ExpenseCategory.food,
+                date: DateTime(2026, 4, 6),
+              ),
+            ],
+          ),
+          now: () => fixedNow,
+        );
+        await expenseController.load();
+
+        Future<void> verifyTabletViewport(Size size) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: ThemeMode.dark,
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: size,
+                  disableAnimations: true,
+                ),
+                child: HomeShell(
+                  key: ValueKey<Size>(size),
+                  settingsController: settingsController,
+                  expenseController: expenseController,
+                  clock: () => fixedNow,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('nav_tab_1')));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(
+            Theme.of(tester.element(find.byType(ChartScreen))).brightness,
+            Brightness.dark,
+          );
+
+          final donutRect = tester.getRect(
+            find.byKey(const Key('chart_donut_card')),
+          );
+          final switcherRect = tester.getRect(
+            find.byKey(const Key('chart_month_switcher')),
+          );
+          final billsRowRect = tester.getRect(
+            find.byKey(const Key('chart_category_row_bills')),
+          );
+
+          // Left column (MonthSwitcher + Donut) sits beside Right column (Breakdown).
+          expect(donutRect.right, lessThan(billsRowRect.left));
+          expect(switcherRect.right, lessThan(billsRowRect.left));
+
+          // Selecting & deselecting with disableAnimations settles immediately.
+          await tester.tap(find.byKey(const Key('chart_category_row_bills')));
+          await tester.pump();
+          expect(
+            find.byKey(const ValueKey<String>('chart_center_selected_bills')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const Key('chart_category_row_bills')));
+          await tester.pump();
+          expect(
+            find.byKey(const ValueKey<String>('chart_center_total')),
+            findsOneWidget,
+          );
+
+          // Empty month in dark mode & tablet renders cleanly.
+          await tester.tap(
+            find.descendant(
+              of: find.byKey(const Key('chart_month_switcher')),
+              matching: find.byKey(const Key('month_prev_button')),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text('No spending in March 2026'), findsOneWidget);
+
+          // Restore April for the next viewport pass.
+          await tester.tap(
+            find.descendant(
+              of: find.byKey(const Key('chart_month_switcher')),
+              matching: find.byKey(const Key('month_next_button')),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await verifyTabletViewport(const Size(840, 1024));
+        await verifyTabletViewport(const Size(1024, 768));
       },
     );
   });

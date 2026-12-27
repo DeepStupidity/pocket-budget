@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/expense_repository.dart';
 import '../models/budget_status.dart';
+import '../models/category_breakdown.dart';
 import '../models/expense.dart';
 import '../models/expense_category.dart';
 
@@ -83,6 +84,70 @@ class ExpenseController extends ChangeNotifier {
 
   BudgetSummary selectedMonthBudgetSummary(int? monthlyBudgetMinor) =>
       budgetSummaryForMonth(_selectedMonth, monthlyBudgetMinor);
+
+  List<CategoryBreakdownItem> get selectedMonthCategoryBreakdown =>
+      categoryBreakdownForMonth(_selectedMonth);
+
+  List<CategoryBreakdownItem> categoryBreakdownForMonth(DateTime month) {
+    final normalized = _normalizeMonth(month);
+    final totalsByCategory = <ExpenseCategory, BigInt>{};
+    final countsByCategory = <ExpenseCategory, int>{};
+    var grandTotal = BigInt.zero;
+
+    for (final expense in _expenses) {
+      if (expense.date.year != normalized.year ||
+          expense.date.month != normalized.month) {
+        continue;
+      }
+      if (expense.amountMinor <= 0) {
+        continue;
+      }
+      final amount = BigInt.from(expense.amountMinor);
+      totalsByCategory[expense.category] =
+          (totalsByCategory[expense.category] ?? BigInt.zero) + amount;
+      countsByCategory[expense.category] =
+          (countsByCategory[expense.category] ?? 0) + 1;
+      grandTotal += amount;
+    }
+
+    if (grandTotal <= BigInt.zero) {
+      return List<CategoryBreakdownItem>.unmodifiable(
+        const <CategoryBreakdownItem>[],
+      );
+    }
+
+    final sortedEntries = totalsByCategory.entries
+        .where((entry) => entry.value > BigInt.zero)
+        .toList()
+      ..sort((a, b) {
+        final totalComparison = b.value.compareTo(a.value);
+        if (totalComparison != 0) return totalComparison;
+        return a.key.index.compareTo(b.key.index);
+      });
+
+    final halfTotal = grandTotal >> 1;
+    final hundred = BigInt.from(100);
+    final million = BigInt.from(1000000);
+
+    final items = <CategoryBreakdownItem>[
+      for (final entry in sortedEntries)
+        CategoryBreakdownItem(
+          category: entry.key,
+          totalMinor: entry.value.toInt(),
+          count: countsByCategory[entry.key]!,
+          percentOfTotal:
+              (((entry.value * hundred) + halfTotal) ~/ grandTotal)
+                  .toInt()
+                  .clamp(0, 100),
+          shareFraction: ((entry.value * million) ~/ grandTotal)
+                  .toInt()
+                  .clamp(0, 1000000) /
+              1000000.0,
+        ),
+    ];
+
+    return List<CategoryBreakdownItem>.unmodifiable(items);
+  }
 
   BudgetLevel? crossedThreshold({
     required BudgetLevel before,

@@ -12,7 +12,7 @@ import '../utils/formatters.dart';
 import '../widgets/brand_emblem.dart';
 import '../widgets/budget_editor_sheet.dart';
 import '../widgets/floating_nav_bar.dart';
-import '../widgets/staggered_entrance.dart';
+import 'chart_screen.dart';
 import 'expense_form_sheet.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
@@ -406,7 +406,11 @@ class _HomeShellState extends State<HomeShell> {
                                 settingsController: widget.settingsController,
                               ),
                             ),
-                            const _ChartPlaceholderTab(),
+                            ChartScreen(
+                              settingsController: widget.settingsController,
+                              expenseController: _effectiveExpenseController,
+                              onAddExpense: () => _openExpenseForm(),
+                            ),
                             SettingsScreen(
                               settingsController: widget.settingsController,
                             ),
@@ -632,125 +636,6 @@ class _ShellHeader extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TabletCentered extends StatelessWidget {
-  const _TabletCentered({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _ChartPlaceholderTab extends StatelessWidget {
-  const _ChartPlaceholderTab();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tokens = PocketThemeTokens.of(context);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
-      children: [
-        _TabletCentered(
-          child: StaggeredEntrance(
-            index: 0,
-            child: _DepthCard(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          colors.primaryContainer,
-                          tokens.subtleSurface,
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: colors.primary.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.donut_large_rounded,
-                      size: 34,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Category Chart',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Interactive spending breakdown by category will be added in Phase 5.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Subtle top-lit gradient surface card with hairline border & soft elevation.
-class _DepthCard extends StatelessWidget {
-  const _DepthCard({
-    required this.child,
-    this.padding = const EdgeInsets.all(20),
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = PocketThemeTokens.of(context);
-
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        gradient: tokens.cardGradient,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: tokens.cardBorder),
-        boxShadow: [
-          BoxShadow(
-            color: tokens.cardShadow,
-            blurRadius: 16,
-            spreadRadius: -3,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }
