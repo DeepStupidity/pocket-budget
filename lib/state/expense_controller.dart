@@ -270,4 +270,17 @@ class ExpenseController extends ChangeNotifier {
     notifyListeners();
     return restored;
   }
+
+  /// Replaces all stored expenses inside a single repository transaction.
+  ///
+  /// In-memory state is updated only after the transaction commits.
+  Future<void> replaceAllExpenses(List<Expense> expenses) async {
+    final saved = await _repository.replaceAll(expenses);
+    _expenses
+      ..clear()
+      ..addAll(saved);
+    _sortExpenses();
+    _isLoaded = true;
+    notifyListeners();
+  }
 }

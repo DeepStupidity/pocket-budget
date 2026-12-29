@@ -12,9 +12,11 @@ class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
     required this.onCurrencyConfirmed,
+    this.onRestoreBackup,
   });
 
   final Future<void> Function(AppCurrency currency) onCurrencyConfirmed;
+  final Future<void> Function()? onRestoreBackup;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -23,10 +25,13 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   AppCurrency? _selected;
   bool _isSaving = false;
+  bool _isRestoring = false;
+
+  bool get _isBusy => _isSaving || _isRestoring;
 
   Future<void> _confirmSelection() async {
     final chosen = _selected;
-    if (chosen == null || _isSaving) return;
+    if (chosen == null || _isBusy) return;
 
     HapticFeedback.lightImpact();
     setState(() => _isSaving = true);
@@ -35,6 +40,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  Future<void> _handleRestoreBackup() async {
+    final restore = widget.onRestoreBackup;
+    if (restore == null || _isBusy) return;
+
+    HapticFeedback.selectionClick();
+    setState(() => _isRestoring = true);
+    try {
+      await restore();
+    } finally {
+      if (mounted) {
+        setState(() => _isRestoring = false);
       }
     }
   }
@@ -185,7 +205,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     key: const Key(
                                       'onboarding_continue_button',
                                     ),
-                                    onPressed: _selected == null || _isSaving
+                                    onPressed: _selected == null || _isBusy
                                         ? null
                                         : _confirmSelection,
                                     child: _isSaving
@@ -198,6 +218,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                           )
                                         : const Text('Continue'),
                                   ),
+                                  if (widget.onRestoreBackup != null) ...[
+                                    const SizedBox(height: 10),
+                                    OutlinedButton.icon(
+                                      key: const Key(
+                                        'onboarding_restore_backup_button',
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size.fromHeight(48),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(16),
+                                        ),
+                                      ),
+                                      onPressed: _isBusy
+                                          ? null
+                                          : _handleRestoreBackup,
+                                      icon: const Icon(
+                                        Icons.restore_rounded,
+                                        size: 20,
+                                      ),
+                                      label: const Text('Restore from backup'),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

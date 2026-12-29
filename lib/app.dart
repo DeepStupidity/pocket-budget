@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/backup_file_gateway.dart';
+import 'data/backup_service.dart';
 import 'data/expense_repository.dart';
 import 'models/app_settings.dart';
 import 'models/expense.dart';
@@ -9,6 +11,7 @@ import 'screens/splash_screen.dart';
 import 'state/expense_controller.dart';
 import 'state/settings_controller.dart';
 import 'theme/app_theme.dart';
+import 'widgets/backup_dialogs.dart';
 
 /// Root widget for Pocket Budget.
 ///
@@ -20,12 +23,14 @@ class PocketBudgetApp extends StatefulWidget {
     super.key,
     required this.settingsController,
     this.expenseController,
+    this.backupFileGateway,
     this.showSplash = true,
     this.splashDuration,
   });
 
   final SettingsController settingsController;
   final ExpenseController? expenseController;
+  final BackupFileGateway? backupFileGateway;
   final bool showSplash;
   final Duration? splashDuration;
 
@@ -97,11 +102,13 @@ class _PocketBudgetAppState extends State<PocketBudgetApp> {
       return _OnboardingRouteHost(
         settingsController: widget.settingsController,
         expenseController: _effectiveExpenseController,
+        backupFileGateway: widget.backupFileGateway,
       );
     }
     return HomeShell(
       settingsController: widget.settingsController,
       expenseController: _effectiveExpenseController,
+      backupFileGateway: widget.backupFileGateway,
     );
   }
 
@@ -188,10 +195,12 @@ class _OnboardingRouteHost extends StatefulWidget {
   const _OnboardingRouteHost({
     required this.settingsController,
     required this.expenseController,
+    this.backupFileGateway,
   });
 
   final SettingsController settingsController;
   final ExpenseController expenseController;
+  final BackupFileGateway? backupFileGateway;
 
   @override
   State<_OnboardingRouteHost> createState() => _OnboardingRouteHostState();
@@ -200,8 +209,7 @@ class _OnboardingRouteHost extends StatefulWidget {
 class _OnboardingRouteHostState extends State<_OnboardingRouteHost> {
   bool _navigated = false;
 
-  Future<void> _handleConfirmed(AppCurrency currency) async {
-    await widget.settingsController.selectCurrency(currency);
+  Future<void> _navigateToHomeShell() async {
     if (!mounted || _navigated) return;
     _navigated = true;
 
@@ -216,6 +224,7 @@ class _OnboardingRouteHostState extends State<_OnboardingRouteHost> {
         pageBuilder: (context, animation, secondaryAnimation) => HomeShell(
           settingsController: widget.settingsController,
           expenseController: widget.expenseController,
+          backupFileGateway: widget.backupFileGateway,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           if (disableAnimations) return child;
@@ -231,11 +240,34 @@ class _OnboardingRouteHostState extends State<_OnboardingRouteHost> {
     );
   }
 
+  Future<void> _handleConfirmed(AppCurrency currency) async {
+    await widget.settingsController.selectCurrency(currency);
+    await _navigateToHomeShell();
+  }
+
+  Future<void> _handleRestoreBackup() async {
+    final service = BackupService(
+      expenseController: widget.expenseController,
+      settingsController: widget.settingsController,
+      fileGateway: widget.backupFileGateway,
+    );
+    final restored = await runImportBackupFlow(
+      context,
+      backupService: service,
+      hideMoney: widget.settingsController.hideMoney,
+      isFreshInstall: true,
+    );
+    if (restored) {
+      await _navigateToHomeShell();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return OnboardingScreen(
       key: const ValueKey('onboarding_screen'),
       onCurrencyConfirmed: _handleConfirmed,
+      onRestoreBackup: _handleRestoreBackup,
     );
   }
 }
@@ -270,5 +302,25 @@ class _InMemoryExpenseRepository implements ExpenseRepository {
   @override
   Future<void> delete(int id) async {
     _items.removeWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<List<Expense>> replaceAll(List<Expense> expenses) async {
+    final snapshot = List<Expense>.from(_items);
+    final previousNextId = _nextId;
+    try {
+      _items.clear();
+      final saved = <Expense>[];
+      for (final expense in expenses) {
+        saved.add(await insert(expense));
+      }
+      return saved;
+    } catch (_) {
+      _items
+        ..clear()
+        ..addAll(snapshot);
+      _nextId = previousNextId;
+      rethrow;
+    }
   }
 }
