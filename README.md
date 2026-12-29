@@ -8,21 +8,26 @@
 
 <p align="center">
   <strong>Private • Offline • Simple</strong><br/>
-  A calm, tactile, 100% offline personal expense and monthly budget tracker for Android, built with Flutter and Material 3.
+  A calm, tactile offline personal expense and monthly budget tracker for Android, built with Flutter and Material 3 — with no internet permission, no logins, and no ads.
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Version-v1.1.0-0F766E?style=flat-square" alt="Version v1.1.0" />
   <img src="https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Dart-3.14-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart" />
-  <img src="https://img.shields.io/badge/Material%203-Quiet%20Luxury-0F766E?style=flat-square" alt="Material 3" />
   <img src="https://img.shields.io/badge/Storage-Offline%20SQLite-134E4A?style=flat-square&logo=sqlite&logoColor=white" alt="Offline SQLite" />
-  <img src="https://img.shields.io/badge/Tests-154%20Passing-16A34A?style=flat-square" alt="154 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-166%20Passing-16A34A?style=flat-square" alt="166 Tests Passing" />
 </p>
 
 <p align="center">
   <a href="https://deepstupidity.github.io/pocket-budget/"><strong>Watch Launch Film &amp; Portfolio Page</strong></a> •
-  <a href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget-v1.0.0.apk"><strong>Download Android APK (v1.0.0)</strong></a> •
+  <a href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.1.0/PocketBudget-v1.1.0.apk"><strong>Download Android APK (v1.1.0)</strong></a> •
+  <a href="https://github.com/DeepStupidity/pocket-budget/releases/tag/v1.1.0"><strong>Release Notes (v1.1.0)</strong></a> •
   <a href="#architecture--folder-structure"><strong>Architecture</strong></a>
+</p>
+
+<p align="center">
+  <sub><strong>Updating?</strong> Install over the old app. Don't uninstall first.</sub>
 </p>
 
 ---
@@ -38,11 +43,12 @@
     <td valign="top">
       <h3>Why Pocket Budget?</h3>
       <p>
-        Built as a clean, interview-ready Flutter portfolio project with zero backend dependencies, zero login walls, and zero ads. Every expense and preference stays strictly on your phone.
+        Built as a clean, interview-ready Flutter portfolio project with no internet permission, no storage permission, zero login walls, and zero ads.
       </p>
       <ul>
+        <li><strong>Export &amp; Import JSON Backup (v1.1.0):</strong> Save all expenses, your currency, and your monthly budget into a versioned JSON file using Android's system file saver, and restore on an existing or fresh install after full validation in one atomic SQLite transaction. <em>Note: backup files are not encrypted — anyone with the file can read your amounts.</em></li>
         <li><strong>Exact Whole-Number Accounting:</strong> Choose <strong>IQD</strong> (whole dinars) or <strong>USD</strong> (whole cents) once per install — zero floating-point rounding bugs.</li>
-        <li><strong>Privacy Eye Mode:</strong> One tap masks totals, expenses, budgets, charts, and snackbars as <code>••••</code> while keeping percentages visible — loaded <em>before frame 1</em> so amounts never flash on startup.</li>
+        <li><strong>Privacy Eye Mode:</strong> One tap masks totals, expenses, budgets, charts, import previews, and snackbars as <code>••••</code> while keeping percentages visible — loaded <em>before frame 1</em> so amounts never flash on startup.</li>
         <li><strong>Smart Monthly Budgets:</strong> Exact <code>BigInt</code> threshold checks warn you smoothly at <strong>80%</strong> (amber) and <strong>100%</strong> (crimson).</li>
         <li><strong>Interactive Category Donut Chart:</strong> Tap any slice or breakdown card to inspect category spending and exact rounded percentages.</li>
         <li><strong>Compact Year / Month / Day Calendar Picker:</strong> Switch months with directional arrows or jump straight to any past month/date (future dates clamped).</li>
@@ -80,45 +86,51 @@ Pocket Budget uses a clean, beginner-friendly layered architecture (Repository P
 
 ```text
 ├── android/app/src/main/
-│   ├── kotlin/com/raman/pocket_budget/MainActivity.kt   # Portrait lock on phones (<600dp), free rotation on tablets
+│   ├── kotlin/com/raman/pocket_budget/MainActivity.kt   # Portrait lock on phones (<600dp) & background-threaded SAF backup channel
 │   └── res/mipmap-anydpi-v26/ic_launcher.xml            # Adaptive Android launcher icon + legacy mipmaps
 ├── assets/images/                                       # Optimized offline artwork (54 KB total)
 │   ├── ambient_glow.jpg                                 # Ambient radial texture for Splash & Hero GlowCard
 │   ├── app_emblem.jpg                                   # Emerald-glass brand mark
 │   ├── empty_chart.jpg                                  # Empty-state illustration for ChartScreen
 │   └── empty_expenses.jpg                               # Empty-state illustration for HomeScreen
-├── docs/                                                # GitHub Pages portfolio site & screenshots
+├── docs/                                                # GitHub Pages portfolio site, media & screenshots
 │   ├── index.html                                       # Static portfolio showcase page
+│   ├── media/                                           # Web-streaming 40s launch film & poster frame
 │   └── screenshots/                                     # High-DPI showcase captures & tour GIF
 ├── lib/
 │   ├── main.dart                                        # Bootstrap: orientation policy, SharedPreferences & SQLite init
 │   ├── app.dart                                         # Root PocketBudgetApp, splash timing & Hero route transitions
 │   ├── data/
-│   │   ├── expense_repository.dart                      # ExpenseRepository interface & SqliteExpenseRepository
+│   │   ├── backup_codec.dart                            # Versioned JSON backup serializer & strict pre-import validator
+│   │   ├── backup_file_gateway.dart                     # Platform MethodChannel abstraction for Android SAF I/O
+│   │   ├── backup_service.dart                          # Export verification, atomic SQLite replace & settings rollback
+│   │   ├── expense_repository.dart                      # ExpenseRepository interface & SqliteExpenseRepository (with replaceAll)
 │   │   └── settings_repository.dart                     # SettingsRepository & SharedPreferencesSettingsRepository
 │   ├── models/
 │   │   ├── app_settings.dart                            # AppCurrency (IQD/USD caps) & immutable AppSettings
+│   │   ├── backup_data.dart                             # Immutable BackupData snapshot & typed backup exceptions
 │   │   ├── budget_status.dart                           # BudgetLevel & exact BigInt BudgetSummary
 │   │   ├── category_breakdown.dart                      # Immutable CategoryBreakdownItem
 │   │   ├── expense.dart                                 # Immutable Expense model & SQLite row mapping
 │   │   └── expense_category.dart                        # 6 spending categories with Light/Dark palette tokens
 │   ├── screens/
 │   │   ├── splash_screen.dart                           # Branded launch reveal (~2.5s first launch / ~1.2s returning)
-│   │   ├── onboarding_screen.dart                       # First-launch IQD/USD selection (centered on tablet)
+│   │   ├── onboarding_screen.dart                       # First-launch IQD/USD selection & Restore from backup
 │   │   ├── home_shell.dart                              # Adaptive Phone PageView/FloatingNavBar <-> Tablet NavigationRail
 │   │   ├── home_screen.dart                             # Hero balance card, BudgetBanner, expense list & empty state
 │   │   ├── chart_screen.dart                            # Interactive fl_chart donut + sorted category breakdown
-│   │   ├── settings_screen.dart                         # Monthly budget, locked currency, theme mode & privacy card
+│   │   ├── settings_screen.dart                         # Monthly budget, locked currency, theme, Backup & Restore
 │   │   └── expense_form_sheet.dart                      # Adaptive Dialog/BottomSheet for add, edit & delete
 │   ├── state/
-│   │   ├── expense_controller.dart                      # Monthly filtering, BigInt breakdowns & optimistic delete/undo
-│   │   └── settings_controller.dart                     # Currency lock, budget, theme mode & Privacy Eye state
+│   │   ├── expense_controller.dart                      # Monthly filtering, BigInt breakdowns, atomic replace & undo
+│   │   └── settings_controller.dart                     # Currency lock, budget, theme, Privacy Eye & rollback helpers
 │   ├── theme/
 │   │   └── app_theme.dart                               # Quiet Luxury Emerald & Porcelain themes + PocketThemeTokens
 │   ├── utils/
 │   │   └── formatters.dart                              # Integer MoneyFormatter (parse/validate/mask) & DateFormatter
 │   └── widgets/
 │       ├── animated_money_text.dart                     # Whole-number IntTween transitions + tabular figures
+│       ├── backup_dialogs.dart                          # Unencrypted export warning, import preview & confirmation dialogs
 │       ├── brand_emblem.dart                            # Shared Hero-enabled emerald emblem with bounded decode cache
 │       ├── budget_banner.dart                           # Morphing budget status card (On Track / 80% / 100%)
 │       ├── budget_editor_sheet.dart                     # Adaptive Dialog/BottomSheet monthly budget editor
@@ -131,6 +143,8 @@ Pocket Budget uses a clean, beginner-friendly layered architecture (Repository P
 ├── test/
 │   ├── fakes/                                           # In-memory ExpenseRepository & SettingsRepository fakes
 │   ├── adaptive_layout_test.dart                        # Phone, tablet, split-screen, cutout & reduced-motion tests
+│   ├── backup_test.dart                                 # Export/import round-trip, validation, SQLite & rollback tests
+│   ├── backup_ui_test.dart                              # Export warning, import preview, Privacy Eye & onboarding restore tests
 │   ├── budget_status_test.dart                          # Exact BigInt 80%/100% threshold & crossing unit tests
 │   ├── category_breakdown_test.dart                     # Exact BigInt category summation & percentage rounding tests
 │   ├── expense_controller_test.dart                     # Month switching, sorting, delete/undo & controller unit tests
@@ -167,6 +181,11 @@ Pocket Budget uses a clean, beginner-friendly layered architecture (Repository P
 - Phones (`smallestWidth < 600dp`) stay locked cleanly to portrait in both `MainActivity.kt` and `main.dart`, while tablets (`>= 600dp`) rotate freely across portrait, landscape, and split-screen with a `SafeArea`-protected Material 3 `NavigationRail` and two-column layouts.
 - Every motion primitive honors Android's **Remove animations** accessibility setting (`MediaQuery.maybeDisableAnimationsOf(context)`).
 
+### 6. Permissionless JSON Backup & Atomic Rollback
+- Export and import use Android's Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`) over a background-threaded `MethodChannel` in `MainActivity.kt` — requiring **no `INTERNET` permission and no storage permissions**.
+- Export validates saved data against the exact import rules (and round-trip decodes before writing) so export can never create a file that import would reject; users are warned that exported JSON files are **not encrypted**.
+- Import validates the entire file before modifying anything, replaces expenses inside a single SQLite `transaction`, and rolls back both SQLite and settings if saving preferences fails so the app is never left half-restored.
+
 ---
 
 ## Tech Stack
@@ -178,8 +197,8 @@ Pocket Budget uses a clean, beginner-friendly layered architecture (Repository P
 | Preferences | `shared_preferences` | Currency lock, monthly budget, theme, Privacy Eye |
 | Charts | `fl_chart` | Interactive category donut chart |
 | Formatting | `intl` | Whole-number grouping & date formatting |
-| Testing & Linting | `sqflite_common_ffi`, `flutter_lints` | 154 unit, real SQLite, and adaptive widget tests |
-| Android Target | Gradle 9.5 / AGP 9.3 / Kotlin | `com.raman.pocket_budget`, Adaptive Launcher Icons |
+| Testing & Linting | `sqflite_common_ffi`, `flutter_lints` | 166 unit, real SQLite, backup rollback & adaptive widget tests |
+| Android Target | Gradle 9.5 / AGP 9.3 / Kotlin | `com.raman.pocket_budget`, no internet/storage permissions |
 
 ---
 
@@ -194,7 +213,7 @@ flutter pub get
 # 2. Static analysis (0 issues)
 flutter analyze
 
-# 3. Full test suite (154 unit, real SQLite FFI & widget tests)
+# 3. Full test suite (166 unit, real SQLite FFI, backup & widget tests)
 flutter test
 
 # 4. Run on a connected Android device

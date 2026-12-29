@@ -3,31 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pocket Budget — Private Offline Expense Tracker for Android</title>
-  <meta name="description" content="A calm, 100% offline personal expense and monthly budget tracker for Android built in Flutter with Material 3, SQLite, Privacy Eye masking, smart 80%/100% budget alerts, and adaptive tablet layouts." />
-  <meta property="og:title" content="Pocket Budget — Private • Offline • Simple" />
-  <meta property="og:description" content="100% offline Android expense & budget tracker in Flutter with IQD/USD whole-number accounting, Privacy Eye mode, interactive charts, and 154 automated tests." />
+  <title>Pocket Budget — Offline Expense Tracker for Android (v1.1.0)</title>
+  <meta name="description" content="A calm, offline personal expense and monthly budget tracker for Android built in Flutter with Material 3, SQLite, Privacy Eye masking, smart 80%/100% budget alerts, adaptive tablet layouts, and JSON backup export/import. No internet permission, no logins, no ads." />
+  <meta property="og:title" content="Pocket Budget v1.1.0 — Private • Offline • Simple" />
+  <meta property="og:description" content="Offline Android expense & budget tracker in Flutter with no internet permission, IQD/USD integer math, Privacy Eye mode, JSON backup export/import, interactive charts, and 166 automated tests." />
   <meta property="og:image" content="media/video_poster.jpg" />
   <link rel="icon" href="assets/app_emblem.jpg" type="image/jpeg" />
   <style>
     :root {
       --bg: #050a09;
       --bg-surface: #0b1412;
-      --bg-card: #0f1b19;
-      --bg-card-hover: #13221f;
-      --border: rgba(148, 196, 186, 0.13);
-      --border-strong: rgba(45, 212, 191, 0.34);
-      --text: #f3f9f7;
-      --text-secondary: #98b2ac;
-      --text-muted: #6c8580;
+      --bg-card: #0f1c1a;
+      --bg-card-hover: #142522;
+      --border: rgba(164, 212, 202, 0.16);
+      --border-strong: rgba(45, 212, 191, 0.38);
+      --text: #f5fbf9;
+      --text-secondary: #c4ddd7;
+      --text-muted: #a6c4bd;
       --accent: #2dd4bf;
-      --accent-soft: rgba(45, 212, 191, 0.12);
-      --accent-glow: rgba(45, 212, 191, 0.24);
+      --accent-soft: rgba(45, 212, 191, 0.13);
+      --accent-glow: rgba(45, 212, 191, 0.26);
       --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.12);
       --radius-xl: 24px;
       --radius-lg: 18px;
       --radius-md: 12px;
-      --shadow-cinema: 0 32px 90px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(45, 212, 191, 0.22), 0 0 70px rgba(45, 212, 191, 0.10);
+      --shadow-cinema: 0 32px 90px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(45, 212, 191, 0.24), 0 0 70px rgba(45, 212, 191, 0.10);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -39,7 +40,7 @@
         radial-gradient(ellipse 50% 35% at 85% 20%, rgba(15, 118, 110, 0.10), transparent 60%),
         linear-gradient(180deg, #050a09 0%, #07100e 45%, #050a09 100%);
       color: var(--text);
-      line-height: 1.55;
+      line-height: 1.58;
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
     }
@@ -60,7 +61,7 @@
       z-index: 60;
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      background: rgba(5, 10, 9, 0.80);
+      background: rgba(5, 10, 9, 0.84);
       border-bottom: 1px solid var(--border);
     }
 
@@ -90,11 +91,11 @@
     }
 
     .version-chip {
-      font-size: 0.72rem;
-      font-weight: 600;
+      font-size: 0.74rem;
+      font-weight: 700;
       color: var(--accent);
       background: var(--accent-soft);
-      border: 1px solid rgba(45, 212, 191, 0.24);
+      border: 1px solid rgba(45, 212, 191, 0.28);
       padding: 2px 8px;
       border-radius: 999px;
       font-variant-numeric: tabular-nums;
@@ -104,7 +105,7 @@
       display: flex;
       align-items: center;
       gap: 26px;
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       color: var(--text-secondary);
     }
 
@@ -120,11 +121,11 @@
       padding: 11px 20px;
       border-radius: 12px;
       font-weight: 600;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
     }
 
-    .btn-sm { padding: 8px 15px; font-size: 0.85rem; border-radius: 10px; }
+    .btn-sm { padding: 8px 15px; font-size: 0.86rem; border-radius: 10px; }
 
     .btn-primary {
       background: linear-gradient(135deg, #34e0cb, #14b8a6);
@@ -138,7 +139,7 @@
     }
 
     .btn-secondary {
-      background: rgba(15, 27, 25, 0.88);
+      background: rgba(15, 28, 26, 0.92);
       color: var(--text);
       border: 1px solid var(--border);
     }
@@ -162,9 +163,9 @@
       padding: 6px 14px;
       border-radius: 999px;
       background: var(--accent-soft);
-      border: 1px solid rgba(45, 212, 191, 0.24);
+      border: 1px solid rgba(45, 212, 191, 0.28);
       color: var(--accent);
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -180,28 +181,28 @@
     }
 
     .hero h1 {
-      font-size: clamp(2rem, 4.4vw, 3.35rem);
+      font-size: clamp(2rem, 4.4vw, 3.3rem);
       font-weight: 800;
       letter-spacing: -0.035em;
-      line-height: 1.08;
-      max-width: 780px;
+      line-height: 1.09;
+      max-width: 800px;
       margin: 0 auto 14px;
     }
 
     .hero h1 span {
-      background: linear-gradient(135deg, #f3f9f7 15%, #2dd4bf 100%);
+      background: linear-gradient(135deg, #f5fbf9 15%, #2dd4bf 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     .hero-sub {
       color: var(--text-secondary);
-      font-size: clamp(0.98rem, 1.5vw, 1.08rem);
-      max-width: 620px;
+      font-size: clamp(1rem, 1.5vw, 1.09rem);
+      max-width: 660px;
       margin: 0 auto 28px;
     }
 
-    /* Cinema Video Stage */
+    /* Cinema Video Stage (Viewport + Docked Transport Bar Below) */
     .cinema-wrap {
       max-width: 960px;
       margin: 0 auto 28px;
@@ -209,16 +210,21 @@
     }
 
     .cinema-stage {
-      position: relative;
       border-radius: var(--radius-xl);
       overflow: hidden;
-      background: #040908;
+      background: #06100e;
       box-shadow: var(--shadow-cinema);
-      aspect-ratio: 16 / 9;
       user-select: none;
     }
 
-    .cinema-stage video {
+    .cinema-viewport {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #040908;
+      overflow: hidden;
+    }
+
+    .cinema-viewport video {
       display: block;
       width: 100%;
       height: 100%;
@@ -226,17 +232,16 @@
       cursor: pointer;
     }
 
-    /* Big Center Play Overlay (visible when paused/stopped) */
+    /* Unobstructed Top-Left Play Pill (Leaves Phones & Title 100% Clear) */
     .play-overlay {
       position: absolute;
       inset: 0;
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      background: radial-gradient(circle at center, rgba(4, 12, 10, 0.25), rgba(4, 12, 10, 0.56));
-      transition: opacity 0.24s ease, visibility 0.24s ease;
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding: 18px;
+      background: transparent;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
       cursor: pointer;
     }
 
@@ -246,64 +251,65 @@
       pointer-events: none;
     }
 
+    .play-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px 8px 10px;
+      border-radius: 999px;
+      background: rgba(5, 14, 12, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(45, 212, 191, 0.48);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(45, 212, 191, 0.20);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .play-overlay:hover .play-pill {
+      transform: translateY(-1px) scale(1.02);
+      border-color: rgba(45, 212, 191, 0.78);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 30px rgba(45, 212, 191, 0.34);
+    }
+
     .play-circle {
-      width: 76px;
-      height: 76px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, rgba(45, 212, 191, 0.96), rgba(20, 184, 166, 0.96));
+      background: linear-gradient(135deg, #34e0cb, #14b8a6);
       color: #041d19;
-      box-shadow: 0 14px 40px rgba(45, 212, 191, 0.42), 0 0 0 8px rgba(45, 212, 191, 0.16);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .play-overlay:hover .play-circle {
-      transform: scale(1.07);
-      box-shadow: 0 18px 46px rgba(45, 212, 191, 0.54), 0 0 0 12px rgba(45, 212, 191, 0.22);
+      flex-shrink: 0;
     }
 
     .play-label {
-      font-size: 0.86rem;
-      font-weight: 650;
-      letter-spacing: 0.02em;
-      color: #f3f9f7;
-      background: rgba(6, 15, 13, 0.78);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(45, 212, 191, 0.30);
-      padding: 6px 14px;
-      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #f5fbf9;
+      white-space: nowrap;
     }
 
-    /* Studio Control Bar */
+    /* Docked Studio Control Bar (Never covers the video frame) */
     .cinema-controls {
-      position: absolute;
-      left: 14px;
-      right: 14px;
-      bottom: 14px;
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 14px;
-      border-radius: 14px;
-      background: rgba(6, 14, 13, 0.84);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(148, 196, 186, 0.18);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-      transition: opacity 0.2s ease;
+      padding: 10px 16px;
+      background: rgba(8, 17, 15, 0.98);
+      border-top: 1px solid var(--border);
     }
 
     .ctrl-btn {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 9px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       color: var(--text);
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.06);
       border: 1px solid transparent;
       transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
       flex-shrink: 0;
@@ -311,19 +317,19 @@
 
     .ctrl-btn:hover {
       background: rgba(45, 212, 191, 0.16);
-      border-color: rgba(45, 212, 191, 0.32);
+      border-color: rgba(45, 212, 191, 0.36);
       color: var(--accent);
     }
 
     .ctrl-btn.is-active {
       color: var(--amber);
-      background: rgba(251, 191, 36, 0.12);
-      border-color: rgba(251, 191, 36, 0.30);
+      background: rgba(251, 191, 36, 0.14);
+      border-color: rgba(251, 191, 36, 0.34);
     }
 
     .scrub-track {
       flex: 1;
-      height: 22px;
+      height: 24px;
       display: flex;
       align-items: center;
       cursor: pointer;
@@ -332,9 +338,9 @@
     .scrub-rail {
       position: relative;
       width: 100%;
-      height: 5px;
+      height: 6px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.20);
       overflow: hidden;
     }
 
@@ -347,22 +353,33 @@
     }
 
     .timecode {
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
-      min-width: 74px;
+      min-width: 78px;
       text-align: center;
       flex-shrink: 0;
     }
 
-    /* Hero CTAs & Metric Strip */
+    /* Hero CTAs, Update Note & Metric Strip */
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       gap: 12px;
-      margin-bottom: 24px;
+      margin-bottom: 12px;
+    }
+
+    .update-note {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
+    }
+
+    .update-note strong {
+      color: var(--accent);
+      font-weight: 700;
     }
 
     .spec-strip {
@@ -372,14 +389,14 @@
       gap: 8px 20px;
       padding: 10px 20px;
       border-radius: 999px;
-      background: rgba(11, 20, 18, 0.80);
+      background: rgba(11, 20, 18, 0.88);
       border: 1px solid var(--border);
-      font-size: 0.84rem;
+      font-size: 0.88rem;
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
     }
 
-    .spec-strip strong { color: var(--text); font-weight: 650; }
+    .spec-strip strong { color: var(--text); font-weight: 700; }
 
     /* Sections */
     section { padding: 68px 0; }
@@ -387,7 +404,7 @@
 
     .section-eyebrow {
       color: var(--accent);
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -403,11 +420,63 @@
 
     .section-sub {
       color: var(--text-secondary);
-      max-width: 580px;
-      font-size: 0.97rem;
+      max-width: 620px;
+      font-size: 1rem;
     }
 
-    /* Feature Grid */
+    /* Feature Grid + v1.1.0 Backup Highlight Card */
+    .backup-highlight {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(16, 36, 32, 0.94), rgba(11, 22, 20, 0.95));
+      border: 1px solid rgba(45, 212, 191, 0.32);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    }
+
+    .backup-highlight-body { flex: 1; }
+
+    .new-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #041d19;
+      background: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .backup-highlight h3 {
+      font-size: 1.12rem;
+      font-weight: 750;
+      margin-bottom: 8px;
+    }
+
+    .backup-highlight p {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .backup-warn {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      color: #fde68a;
+      font-size: 0.87rem;
+      font-weight: 600;
+    }
+
     .grid-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -415,7 +484,7 @@
     }
 
     .card {
-      background: linear-gradient(180deg, rgba(16, 29, 26, 0.88), rgba(11, 20, 18, 0.92));
+      background: linear-gradient(180deg, rgba(16, 30, 27, 0.92), rgba(11, 21, 19, 0.94));
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       padding: 24px;
@@ -436,13 +505,14 @@
       align-items: center;
       justify-content: center;
       background: var(--accent-soft);
-      border: 1px solid rgba(45, 212, 191, 0.22);
+      border: 1px solid rgba(45, 212, 191, 0.25);
       color: var(--accent);
       margin-bottom: 16px;
+      flex-shrink: 0;
     }
 
     .card h3 {
-      font-size: 1.03rem;
+      font-size: 1.05rem;
       font-weight: 700;
       letter-spacing: -0.015em;
       margin-bottom: 8px;
@@ -450,8 +520,8 @@
 
     .card p {
       color: var(--text-secondary);
-      font-size: 0.91rem;
-      line-height: 1.58;
+      font-size: 0.94rem;
+      line-height: 1.6;
     }
 
     /* Interactive Gallery */
@@ -476,7 +546,7 @@
     .filter-tab {
       padding: 8px 14px;
       border-radius: 9px;
-      font-size: 0.84rem;
+      font-size: 0.87rem;
       font-weight: 600;
       color: var(--text-secondary);
       transition: background 0.16s ease, color 0.16s ease;
@@ -485,9 +555,9 @@
     .filter-tab:hover { color: var(--text); }
 
     .filter-tab.active {
-      background: rgba(45, 212, 191, 0.15);
+      background: rgba(45, 212, 191, 0.16);
       color: var(--accent);
-      box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.28);
+      box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.30);
     }
 
     .gallery-grid {
@@ -523,7 +593,7 @@
     }
 
     .shot figcaption {
-      font-size: 0.83rem;
+      font-size: 0.88rem;
       font-weight: 600;
       color: var(--text-secondary);
       padding-bottom: 2px;
@@ -535,8 +605,8 @@
       grid-template-columns: 300px 1fr;
       gap: 28px;
       align-items: center;
-      background: linear-gradient(145deg, rgba(14, 28, 25, 0.92), rgba(9, 17, 15, 0.95));
-      border: 1px solid rgba(45, 212, 191, 0.20);
+      background: linear-gradient(145deg, rgba(14, 28, 25, 0.94), rgba(9, 17, 15, 0.96));
+      border: 1px solid rgba(45, 212, 191, 0.22);
       border-radius: var(--radius-xl);
       padding: 32px;
     }
@@ -545,7 +615,7 @@
       background: #060c0b;
       border-radius: 22px;
       padding: 10px;
-      border: 1px solid rgba(45, 212, 191, 0.26);
+      border: 1px solid rgba(45, 212, 191, 0.28);
       box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
     }
 
@@ -564,29 +634,29 @@
 
     .arch-item {
       padding: 16px;
-      background: rgba(5, 10, 9, 0.58);
+      background: rgba(5, 10, 9, 0.64);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
     }
 
     .arch-item h4 {
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       font-weight: 700;
       margin-bottom: 5px;
       color: var(--text);
     }
 
     .arch-item p {
-      font-size: 0.85rem;
+      font-size: 0.89rem;
       color: var(--text-secondary);
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.84em;
-      background: rgba(45, 212, 191, 0.11);
-      color: var(--accent);
+      font-size: 0.85em;
+      background: rgba(45, 212, 191, 0.13);
+      color: #5eead4;
       padding: 1px 6px;
       border-radius: 5px;
     }
@@ -598,8 +668,8 @@
       border-radius: var(--radius-xl);
       background:
         radial-gradient(circle at 50% 0%, rgba(45, 212, 191, 0.14), transparent 65%),
-        linear-gradient(180deg, rgba(15, 27, 25, 0.92), rgba(9, 16, 15, 0.96));
-      border: 1px solid rgba(45, 212, 191, 0.22);
+        linear-gradient(180deg, rgba(15, 28, 26, 0.94), rgba(9, 17, 15, 0.96));
+      border: 1px solid rgba(45, 212, 191, 0.24);
     }
 
     .download-card h2 {
@@ -611,9 +681,9 @@
 
     .download-card p {
       color: var(--text-secondary);
-      max-width: 520px;
-      margin: 0 auto 24px;
-      font-size: 0.96rem;
+      max-width: 540px;
+      margin: 0 auto 22px;
+      font-size: 0.98rem;
     }
 
     /* Footer */
@@ -622,7 +692,7 @@
       padding: 32px 0 44px;
       text-align: center;
       color: var(--text-muted);
-      font-size: 0.86rem;
+      font-size: 0.9rem;
     }
 
     footer a { color: var(--accent); }
@@ -668,7 +738,7 @@
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: rgba(15, 27, 25, 0.9);
+      background: rgba(15, 27, 25, 0.92);
       border: 1px solid var(--border-strong);
       color: var(--text);
       display: flex;
@@ -686,14 +756,14 @@
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      background: rgba(15, 27, 25, 0.9);
+      background: rgba(15, 27, 25, 0.92);
       border: 1px solid var(--border);
       color: var(--text);
       font-size: 1.15rem;
     }
 
     .lb-caption {
-      font-size: 0.9rem;
+      font-size: 0.94rem;
       color: var(--text-secondary);
       font-weight: 500;
     }
@@ -707,14 +777,23 @@
     }
 
     @media (max-width: 640px) {
+      .container { padding: 0 18px; }
       .nav-links { display: none; }
       .hero { padding: 26px 0 42px; }
       .grid-3 { grid-template-columns: 1fr; }
       .arch-grid { grid-template-columns: 1fr; }
-      .cinema-controls { left: 8px; right: 8px; bottom: 8px; padding: 8px 10px; gap: 6px; }
-      .timecode { display: none; }
-      .play-circle { width: 62px; height: 62px; }
-      .spec-strip { border-radius: 16px; }
+      .backup-highlight { flex-direction: column; gap: 14px; padding: 20px; }
+      .play-overlay { padding: 10px; }
+      .play-pill { padding: 5px 12px 5px 6px; gap: 7px; }
+      .play-circle { width: 28px; height: 28px; }
+      .play-circle svg { width: 14px; height: 14px; }
+      .play-label { font-size: 0.78rem; }
+      .cinema-controls { padding: 8px 10px; gap: 6px; }
+      .ctrl-btn { width: 34px; height: 34px; }
+      .timecode { font-size: 0.78rem; min-width: 66px; }
+      .spec-strip { border-radius: 16px; font-size: 0.9rem; }
+      .card p, .arch-item p, .backup-highlight p { font-size: 0.96rem; }
+      .shot figcaption { font-size: 0.9rem; }
       .bento { padding: 22px; }
     }
 
@@ -730,7 +809,7 @@
       <a class="brand" href="#">
         <img src="assets/app_emblem.jpg" alt="Pocket Budget Emblem" />
         <span>Pocket Budget</span>
-        <span class="version-chip">v1.0.0</span>
+        <span class="version-chip">v1.1.0</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="#features">Features</a>
@@ -738,7 +817,7 @@
         <a href="#engineering">Architecture</a>
         <a href="https://github.com/DeepStupidity/pocket-budget" target="_blank" rel="noopener">GitHub</a>
       </nav>
-      <a class="btn btn-primary btn-sm" href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget-v1.0.0.apk">
+      <a class="btn btn-primary btn-sm" href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.1.0/PocketBudget-v1.1.0.apk">
         Download APK
       </a>
     </div>
@@ -750,34 +829,38 @@
       <div class="container">
         <div class="eyebrow-pill">
           <span class="eyebrow-dot"></span>
-          100% Offline Android &bull; Flutter &amp; Material 3
+          Offline Android &bull; No Internet Permission &bull; v1.1.0
         </div>
-        <h1>Private expense tracking, <span>built to stay on your phone.</span></h1>
+        <h1>Calm expense tracking, <span>with no internet permission.</span></h1>
         <p class="hero-sub">
-          Whole-number IQD &amp; USD accounting, instant Privacy Eye masking, smart 80% / 100% budget warnings, and adaptive tablet layouts — zero logins, zero ads.
+          Whole-number IQD &amp; USD accounting, instant Privacy Eye masking, smart 80% / 100% budget alerts, adaptive tablet layouts, and offline JSON backups — no logins, no ads.
         </p>
 
         <div class="cinema-wrap">
           <div class="cinema-stage" id="cinema-stage">
-            <video
-              id="launch-video"
-              playsinline
-              preload="metadata"
-              poster="media/video_poster.jpg"
-              controlsList="nodownload noplaybackrate"
-              disablePictureInPicture
-              aria-label="Pocket Budget 40-second app launch showcase"
-            >
-              <source src="media/pocket_budget_launch.mp4" type="video/mp4" />
-            </video>
+            <div class="cinema-viewport">
+              <video
+                id="launch-video"
+                playsinline
+                preload="metadata"
+                poster="media/video_poster.jpg"
+                controlsList="nodownload noplaybackrate"
+                disablePictureInPicture
+                aria-label="Pocket Budget 40-second app launch showcase"
+              >
+                <source src="media/pocket_budget_launch.mp4" type="video/mp4" />
+              </video>
 
-            <div class="play-overlay" id="play-overlay" role="button" tabindex="0" aria-label="Play Pocket Budget launch film">
-              <div class="play-circle">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M8 5.14v14l11-7-11-7z"/>
-                </svg>
+              <div class="play-overlay" id="play-overlay" role="button" tabindex="0" aria-label="Play Pocket Budget launch film">
+                <div class="play-pill">
+                  <div class="play-circle">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M8 5.14v14l11-7-11-7z"/>
+                    </svg>
+                  </div>
+                  <span class="play-label">Play 40s Showcase</span>
+                </div>
               </div>
-              <span class="play-label">Play 40s App Showcase</span>
             </div>
 
             <div class="cinema-controls" aria-label="Video playback controls">
@@ -824,25 +907,32 @@
         </div>
 
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget-v1.0.0.apk">
+          <a class="btn btn-primary" href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.1.0/PocketBudget-v1.1.0.apk">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
-            Download Android APK (v1.0.0)
+            Download Android APK (v1.1.0)
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/DeepStupidity/pocket-budget/releases/tag/v1.1.0" target="_blank" rel="noopener">
+            Release Notes (v1.1.0)
           </a>
           <a class="btn btn-secondary" href="https://github.com/DeepStupidity/pocket-budget" target="_blank" rel="noopener">
             View Source on GitHub
           </a>
         </div>
 
+        <p class="update-note">
+          <strong>Updating?</strong> Install over the old app. Don't uninstall first.
+        </p>
+
         <div class="spec-strip">
-          <span><strong>100%</strong> Offline SQLite</span>
+          <span><strong>No Internet</strong> Permission</span>
           <span><strong>0</strong> Ads &amp; Logins</span>
-          <span><strong>154</strong> Automated Tests</span>
+          <span><strong>166</strong> Automated Tests</span>
           <span><strong>IQD &amp; USD</strong> Integer Math</span>
-          <span><strong>Light &amp; Dark</strong> Material 3</span>
+          <span><strong>JSON</strong> Backup &amp; Restore</span>
         </div>
       </div>
     </section>
@@ -854,9 +944,23 @@
           <div class="section-eyebrow">Core Capabilities</div>
           <h2 class="section-title">Everything essential, nothing noisy.</h2>
           <p class="section-sub">
-            Built around a calm Obsidian Emerald &amp; Porcelain design system that runs smoothly at 60/120fps and respects reduced-motion accessibility settings.
+            Built around a calm Obsidian Emerald &amp; Porcelain design system with no internet or storage permissions, smooth 60/120fps motion, and full reduced-motion support.
           </p>
         </div>
+
+        <article class="backup-highlight">
+          <div class="card-icon" aria-hidden="true" style="margin-bottom:0;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="backup-highlight-body">
+            <span class="new-badge">New in v1.1.0</span>
+            <h3>Export &amp; Import JSON Backup</h3>
+            <p>
+              Export all expenses, your currency, and your monthly budget into a single versioned JSON file using Android's system file saver — no storage permission required. Import validates the entire file before changing anything, previews the expense count (while respecting Privacy Eye), replaces data in one atomic SQLite transaction with rollback safety, and also works directly from the first screen on a fresh install.
+            </p>
+            <span class="backup-warn">Note: Exported backup files are not encrypted — anyone with the file can read your amounts.</span>
+          </div>
+        </article>
 
         <div class="grid-3">
           <article class="card">
@@ -872,7 +976,7 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </div>
             <h3>Zero-Flash Privacy Eye</h3>
-            <p>One tap hides totals, expenses, budgets, charts, and Undo snackbars as <code>••••</code> while keeping percentages crisp. Loaded before frame 1 so amounts never leak.</p>
+            <p>One tap hides totals, expenses, budgets, charts, import previews, and Undo snackbars as <code>••••</code> while keeping percentages crisp. Loaded before frame 1 so amounts never flash.</p>
           </article>
 
           <article class="card">
@@ -982,8 +1086,8 @@
           <div>
             <div class="section-eyebrow">Architecture &amp; Quality</div>
             <h2 class="section-title">Clean code, tested end-to-end.</h2>
-            <p style="color: var(--text-secondary); font-size: 0.96rem;">
-              Layered Repository Pattern + <code>ChangeNotifier</code> + Material 3 <code>ThemeExtension</code>, verified by <strong>154 automated unit, real SQLite FFI, and adaptive layout tests</strong> with zero analyzer warnings.
+            <p style="color: var(--text-secondary); font-size: 0.98rem;">
+              Layered Repository Pattern + <code>ChangeNotifier</code> + Material 3 <code>ThemeExtension</code>, verified by <strong>166 automated unit, real SQLite FFI, backup rollback, and adaptive layout tests</strong> with zero analyzer warnings.
             </p>
             <div class="arch-grid">
               <div class="arch-item">
@@ -991,16 +1095,16 @@
                 <p>Money is stored as whole <code>int</code> units; 80%/100% thresholds and chart shares use exact <code>BigInt</code> arithmetic.</p>
               </div>
               <div class="arch-item">
+                <h4>Atomic Backup &amp; Rollback</h4>
+                <p>Background-thread Android SAF I/O, full pre-import validation, single SQLite <code>transaction</code> replace, and settings rollback safety.</p>
+              </div>
+              <div class="arch-item">
                 <h4>Real SQLite Verification</h4>
-                <p><code>SqliteExpenseRepository</code> accepts an injected <code>DatabaseFactory</code> to test real schema &amp; CRUD via <code>sqflite_common_ffi</code>.</p>
+                <p><code>SqliteExpenseRepository</code> accepts an injected <code>DatabaseFactory</code> to test real schema, transactions &amp; CRUD via <code>sqflite_common_ffi</code>.</p>
               </div>
               <div class="arch-item">
-                <h4>Zero-Rebuild Nav Bar</h4>
-                <p><code>PageController</code> updates a <code>ValueNotifier&lt;double&gt;</code> inside <code>RepaintBoundary</code> for fluid 60/120fps swipes.</p>
-              </div>
-              <div class="arch-item">
-                <h4>Accessibility &amp; Cutout Safe</h4>
-                <p>Full reduced-motion support, tabular figures, WCAG contrast, and safe-area protected <code>NavigationRail</code>.</p>
+                <h4>Zero-Rebuild Nav &amp; A11y</h4>
+                <p><code>ValueNotifier&lt;double&gt;</code> inside <code>RepaintBoundary</code> for 60/120fps swipes, reduced-motion support, and cutout-safe <code>NavigationRail</code>.</p>
               </div>
             </div>
           </div>
@@ -1012,19 +1116,22 @@
     <section style="padding-top: 20px;">
       <div class="container">
         <div class="download-card">
-          <h2>Ready to try Pocket Budget?</h2>
-          <p>Install the signed Android release APK directly on your device — completely offline, no account required.</p>
-          <div class="cta-row" style="margin-bottom: 0;">
-            <a class="btn btn-primary" href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.0.0/PocketBudget-v1.0.0.apk">
-              Download PocketBudget-v1.0.0.apk
+          <h2>Ready to try Pocket Budget v1.1.0?</h2>
+          <p>Install the universal Android release APK directly on your device — no internet permission, no storage permission, no account required.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/DeepStupidity/pocket-budget/releases/download/v1.1.0/PocketBudget-v1.1.0.apk">
+              Download PocketBudget-v1.1.0.apk
             </a>
-            <a class="btn btn-secondary" href="https://github.com/DeepStupidity/pocket-budget/releases/tag/v1.0.0" target="_blank" rel="noopener">
-              Release Notes
+            <a class="btn btn-secondary" href="https://github.com/DeepStupidity/pocket-budget/releases/tag/v1.1.0" target="_blank" rel="noopener">
+              Release Notes (v1.1.0)
             </a>
             <a class="btn btn-secondary" href="https://github.com/DeepStupidity/pocket-budget" target="_blank" rel="noopener">
               Browse Source Code
             </a>
           </div>
+          <p class="update-note" style="margin-bottom:0;">
+            <strong>Updating?</strong> Install over the old app. Don't uninstall first.
+          </p>
         </div>
       </div>
     </section>
@@ -1032,7 +1139,7 @@
 
   <footer>
     <div class="container">
-      <p><strong>Pocket Budget</strong> &bull; Flutter, Material 3 &amp; SQLite &bull; <a href="https://github.com/DeepStupidity/pocket-budget" target="_blank" rel="noopener">github.com/DeepStupidity/pocket-budget</a></p>
+      <p><strong>Pocket Budget v1.1.0</strong> &bull; Flutter, Material 3 &amp; SQLite &bull; No internet permission &bull; <a href="https://github.com/DeepStupidity/pocket-budget" target="_blank" rel="noopener">github.com/DeepStupidity/pocket-budget</a></p>
     </div>
   </footer>
 
@@ -1096,7 +1203,7 @@
     function stopVideo() {
       video.pause();
       video.currentTime = 0;
-      video.load(); // cleanly restores poster frame
+      video.load();
       scrubFill.style.width = '0%';
       timecode.textContent = `0:00 / ${fmtTime(video.duration || 41)}`;
       syncPlayState();
