@@ -10,6 +10,7 @@ abstract class ExpenseRepository {
   Future<Expense> insert(Expense expense);
   Future<void> update(Expense expense);
   Future<void> delete(int id);
+  Future<List<Expense>> replaceAll(List<Expense> expenses);
 }
 
 /// Offline expense persistence backed by SQLite (`sqflite`).
@@ -118,6 +119,26 @@ class SqliteExpenseRepository implements ExpenseRepository {
   Future<void> delete(int id) async {
     final db = await _database();
     await db.delete(tableName, where: 'id = ?', whereArgs: <Object?>[id]);
+  }
+
+  @override
+  Future<List<Expense>> replaceAll(List<Expense> expenses) async {
+    final db = await _database();
+    return db.transaction((txn) async {
+      await txn.delete(tableName);
+      final saved = <Expense>[];
+      for (final expense in expenses) {
+        final insertedId = await txn.insert(
+          tableName,
+          expense.toMap(),
+          conflictAlgorithm: expense.id != null
+              ? ConflictAlgorithm.replace
+              : ConflictAlgorithm.abort,
+        );
+        saved.add(expense.copyWith(id: insertedId));
+      }
+      return saved;
+    });
   }
 
   Future<void> close() async {

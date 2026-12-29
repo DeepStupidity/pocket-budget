@@ -40,4 +40,17 @@ class FakeSettingsRepository implements SettingsRepository {
   Future<void> saveHideMoney(bool hideMoney) async {
     _settings = _settings.copyWith(hideMoney: hideMoney);
   }
+
+  @override
+  Future<void> restoreCurrencyAndBudget({
+    required AppCurrency? currency,
+    required int? monthlyBudgetMinor,
+  }) async {
+    _settings = AppSettings(
+      currency: currency,
+      monthlyBudgetMinor: monthlyBudgetMinor,
+      themeMode: _settings.themeMode,
+      hideMoney: _settings.hideMoney,
+    );
+  }
 }

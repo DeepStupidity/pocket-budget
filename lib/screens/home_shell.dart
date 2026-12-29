@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/backup_file_gateway.dart';
 import '../data/expense_repository.dart';
 import '../models/app_settings.dart';
 import '../models/budget_status.dart';
@@ -24,11 +25,13 @@ class HomeShell extends StatefulWidget {
     super.key,
     required this.settingsController,
     this.expenseController,
+    this.backupFileGateway,
     this.clock,
   });
 
   final SettingsController settingsController;
   final ExpenseController? expenseController;
+  final BackupFileGateway? backupFileGateway;
   final DateTime Function()? clock;
 
   @override
@@ -390,6 +393,8 @@ class _HomeShellState extends State<HomeShell> {
       _ => SettingsScreen(
           key: withTabKey ? const ValueKey<int>(2) : null,
           settingsController: widget.settingsController,
+          expenseController: _effectiveExpenseController,
+          backupFileGateway: widget.backupFileGateway,
         ),
     };
   }
@@ -690,6 +695,8 @@ class _HomeShellState extends State<HomeShell> {
                               ),
                               SettingsScreen(
                                 settingsController: widget.settingsController,
+                                expenseController: _effectiveExpenseController,
+                                backupFileGateway: widget.backupFileGateway,
                               ),
                             ],
                           ),
@@ -955,5 +962,25 @@ class _InMemoryExpenseRepository implements ExpenseRepository {
   @override
   Future<void> delete(int id) async {
     _items.removeWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<List<Expense>> replaceAll(List<Expense> expenses) async {
+    final snapshot = List<Expense>.from(_items);
+    final previousNextId = _nextId;
+    try {
+      _items.clear();
+      final saved = <Expense>[];
+      for (final expense in expenses) {
+        saved.add(await insert(expense));
+      }
+      return saved;
+    } catch (_) {
+      _items
+        ..clear()
+        ..addAll(snapshot);
+      _nextId = previousNextId;
+      rethrow;
+    }
   }
 }

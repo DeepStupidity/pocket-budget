@@ -3,22 +3,31 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/backup_file_gateway.dart';
+import '../data/backup_service.dart';
+import '../state/expense_controller.dart';
 import '../state/settings_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/backup_dialogs.dart';
 import '../widgets/budget_editor_sheet.dart';
 import '../widgets/staggered_entrance.dart';
 
 /// Settings tab displaying Monthly Budget setup, locked Currency, Appearance,
-/// and offline privacy assurance in a centered tablet-adaptable layout.
+/// Backup & Restore, and offline privacy assurance in a centered
+/// tablet-adaptable layout.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.settingsController,
+    this.expenseController,
+    this.backupFileGateway,
     this.onEditMonthlyBudget,
   });
 
   final SettingsController settingsController;
+  final ExpenseController? expenseController;
+  final BackupFileGateway? backupFileGateway;
   final VoidCallback? onEditMonthlyBudget;
 
   @override
@@ -212,6 +221,149 @@ class SettingsScreen extends StatelessWidget {
           ],
         );
 
+        final Widget? backupSection = expenseController == null
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'BACKUP & RESTORE',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _SettingsCard(
+                    key: const Key('settings_backup_card'),
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        Material(
+                          type: MaterialType.transparency,
+                          child: ListTile(
+                            key: const Key('settings_export_backup_tile'),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              final service = BackupService(
+                                expenseController: expenseController!,
+                                settingsController: settingsController,
+                                fileGateway: backupFileGateway,
+                              );
+                              runExportBackupFlow(
+                                context,
+                                backupService: service,
+                              );
+                            },
+                            leading: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: tokens.subtleSurface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: tokens.cardBorder),
+                              ),
+                              child: Icon(
+                                Icons.upload_file_outlined,
+                                color: colors.primary,
+                              ),
+                            ),
+                            title: Text(
+                              'Export backup',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            subtitle: Text(
+                              'Save expenses, currency & budget as JSON',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Divider(
+                          height: 1,
+                          indent: 76,
+                          endIndent: 16,
+                          color: tokens.cardBorder,
+                        ),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: ListTile(
+                            key: const Key('settings_import_backup_tile'),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                bottom: Radius.circular(20),
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              final service = BackupService(
+                                expenseController: expenseController!,
+                                settingsController: settingsController,
+                                fileGateway: backupFileGateway,
+                              );
+                              runImportBackupFlow(
+                                context,
+                                backupService: service,
+                                hideMoney: settingsController.hideMoney,
+                                isFreshInstall: false,
+                              );
+                            },
+                            leading: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: tokens.subtleSurface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: tokens.cardBorder),
+                              ),
+                              child: Icon(
+                                Icons.download_for_offline_outlined,
+                                color: colors.primary,
+                              ),
+                            ),
+                            title: Text(
+                              'Import backup',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            subtitle: Text(
+                              'Validate & replace data from a backup file',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.chevron_right_rounded,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+
         final privacyCard = _SettingsCard(
           key: const Key('settings_privacy_card'),
           padding: const EdgeInsets.all(18),
@@ -291,6 +443,13 @@ class SettingsScreen extends StatelessWidget {
                                 index: 1,
                                 child: monthlyBudgetCard,
                               ),
+                              if (backupSection != null) ...[
+                                const SizedBox(height: 20),
+                                StaggeredEntrance(
+                                  index: 2,
+                                  child: backupSection,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -300,12 +459,12 @@ class SettingsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               StaggeredEntrance(
-                                index: 2,
+                                index: 3,
                                 child: appearanceSection,
                               ),
                               const SizedBox(height: 16),
                               StaggeredEntrance(
-                                index: 3,
+                                index: 4,
                                 child: privacyCard,
                               ),
                             ],
@@ -341,10 +500,19 @@ class SettingsScreen extends StatelessWidget {
                     child: appearanceSection,
                   ),
                 ),
+                if (backupSection != null) ...[
+                  const SizedBox(height: 22),
+                  _TabletCentered(
+                    child: StaggeredEntrance(
+                      index: 3,
+                      child: backupSection,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _TabletCentered(
                   child: StaggeredEntrance(
-                    index: 3,
+                    index: 4,
                     child: privacyCard,
                   ),
                 ),

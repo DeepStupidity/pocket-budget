@@ -66,4 +66,24 @@ class FakeExpenseRepository implements ExpenseRepository {
   Future<void> delete(int id) async {
     _items.remove(id);
   }
+
+  @override
+  Future<List<Expense>> replaceAll(List<Expense> expenses) async {
+    final snapshot = Map<int, Expense>.from(_items);
+    final previousNextId = _nextId;
+    try {
+      _items.clear();
+      final saved = <Expense>[];
+      for (final expense in expenses) {
+        saved.add(await insert(expense));
+      }
+      return saved;
+    } catch (_) {
+      _items
+        ..clear()
+        ..addAll(snapshot);
+      _nextId = previousNextId;
+      rethrow;
+    }
+  }
 }
